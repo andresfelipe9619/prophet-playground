@@ -258,3 +258,9 @@ Baloto ticket is materially negative, and this project will tell you exactly how
 negative. Nothing here improves the odds of any ticket over any other — all
 15,401,568 combinations are equally likely, and the **Jugadas** tab exists to
 demonstrate that rather than assert it.
+
+## Author
+
+Andrés Suárez, independent consultant and Forward Deployed Engineer in Cali,
+Colombia. I build forecasting and AI systems that are measured against a
+baseline before anyone trusts them: [andressuarez.dev](https://www.andressuarez.dev)
