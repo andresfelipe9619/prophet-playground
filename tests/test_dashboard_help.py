@@ -24,7 +24,7 @@ import re
 import pytest
 
 DASHBOARD = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dashboard")
-PAGES = ("app.py", "baloto_page.py", "football_page.py", "cycling_page.py")
+PAGES = ("app.py", "baloto_page.py", "football_page.py", "cycling_page.py", "chance_page.py")
 # Not pages, but they render copy, so they answer to the same copy rules.
 SHARED = ("jobs_ui.py",)
 

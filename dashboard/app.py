@@ -58,6 +58,10 @@ DOMAINS = {
         "dashboard.cycling_page",
         "Datos, línea base del ranking, modelo Plackett-Luce y evaluación.",
     ),
+    "🔢 Chance y Súper Astro": (
+        "dashboard.chance_page",
+        "Historial oficial, prueba de baloteras, estrategias contra el azar exacto y premios.",
+    ),
 }
 
 

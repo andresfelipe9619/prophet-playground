@@ -1,0 +1,174 @@
+# Chance and Súper Astro
+
+The fourth surface and the second lottery family: Colombian digit games. **Súper
+Astro** draws four digits and a zodiac sign twice a day (Sol, Luna). **Chance**
+is a bet on the last digits of a named draw. Here that draw is **Chontico**
+(Día, Noche, Noche Jueves), one of the draws sold at Cali's points of sale (Gane).
+
+Same premise as Baloto ([domain and premise](domain-and-premise.md)): every digit
+comes out of a physical machine uniformly and independently, so no strategy beats
+chance. What is different is the shape of a draw, which changes the null, the
+scoring and the data traps. The code lives in `lottery/chance/`.
+
+## 1. Why it is not "more viable" than Baloto
+
+It is far easier to hit: 1 in 10,000 for four digits, 1 in 120,000 with the sign,
+against ~1 in 15 million. It is not more predictable, and the fixed payout makes
+the expected return exact (§6): under half of what is paid, whatever number is
+played. What the game does offer is **more
+draws**, so the tests have finer resolution (§5).
+
+## 2. Sources
+
+| Source | Games | Depth | Draw number | Use |
+| --- | --- | --- | --- | --- |
+| `superastro.com.co/historico.php` (operator) | Sol, Luna | Luna from 2010-12-02 (sorteo #2524); Sol seen from 2011-03-09 (#959) | yes | source of record |
+| `lotteryguru.com` results history (third party) | Astro, Chontico | from 2025-01-01, ten dates per page | no | Chontico's only source; Astro cross-check |
+| Press (El Tiempo, Portafolio, Caracol, Claro Sports) | all | years, one article per day | sometimes | not scraped |
+
+No official Chontico source was found: `chontico.com.co` does not resolve, and
+`gane.com.co` renders with JavaScript and served no text to a plain fetch.
+
+**The operator's form is the deep source.** `historico.php` answers a POST of
+`fecha_sol` / `fecha_luna` with that day's draw. The response filters the queried
+game's table to that date and leaves the other game's table at its latest ~50
+rows. So an empty queried table is a day with no draw. If both tables are empty,
+or the queried table holds another date, the markup has changed and the parser
+raises. One request per date makes a full history ~12,000 requests, so
+`scrape_superastro` logs every date it asks, with or without a draw, and is
+resumable.
+
+**Lotteryguru's terms** (clause 2.10) allow copying to *other websites* only with
+a do-follow backlink. The dashboard credits it wherever its rows are shown.
+
+```bash
+python -m lottery.chance.scraper superastro --game luna --start 2010-01-01   # resumable
+python -m lottery.chance.scraper superastro --game sol  --start 2010-01-01
+python -m lottery.chance.scraper lotteryguru --family chontico               # all pages
+python -m lottery.chance.scraper lotteryguru --family astro --pages 1-3 --dry-run
+python -m lottery.chance.scraper status                                       # rows, span, gaps
+python -m lottery.chance.backtest --games astro_luna --n-windows 2000
+```
+
+Everything goes into `exported_data/chance.sqlite` (gitignored) through
+`core/storage.py`: table `chance_results` holds the draws and `chance_lookups`
+holds every date asked of the operator.
+
+## 3. The contract and its traps
+
+Raw rows are all text: `Date` (ISO), `Game`, `Sorteo`, `Number`, `Sign`,
+`Source`. `Number` is text because "0460" read as an int is 460. The text columns
+are pinned to `object` dtype: pandas 3 makes `astype(str)` return its new `str`
+dtype, the store refuses a dtype change on append, and a store written under one
+pandas then could not be appended to under the other. That happened once during
+the first scrape.
+
+`processor.preprocess_results` owns the contract and raises on:
+
+- **A number that is not four digits**, or four plus La Quinta. Chontico draws an
+  extra ball, *La Quinta*, and Lotteryguru glues it to the number: it prints
+  "53688" for 2026-12-11, which
+  [Caracol](https://www.noticiascaracol.com/economia/chontico-noche-hoy-11-de-diciembre-resultado-del-sorteo-y-la-quinta-so35)
+  reports as 5368 with Quinta 8. The first version of this module read those rows
+  as a five-digit game with its own null and split the history in two. The store
+  keeps what was published; the tidy frame carries `Number` and `Quinta` apart.
+  It appears from June 2025 (March 2026 for Noche Jueves), with sporadic rows
+  that omit it.
+- **An unknown sign.** Sources disagree on accents and mis-encode them
+  ("Cncer", "Gminis", "Escorpin"), and the operator itself has typos ("Acurio",
+  "Escorpio"). Every spelling goes through `common.normalise_sign`. An unmatched
+  one raises, because a thirteenth category reads as non-uniformity. The operator
+  scrape stores nothing for such a day and does not log it as asked, so the next
+  run asks it again. It names the day and exits 1 at the end, rather than
+  stopping hours into the run.
+- A missing or unexpected sign, a duplicate (Game, Date), and a **draw number
+  that does not increase with the date**.
+
+**The draw number is the completeness check.** `sorteo_gaps` lists exactly which
+draws are missing. A row count cannot, because a lost draw and a day without a
+draw look the same in a date column. Chontico has no published number, and the
+dashboard says so instead of reporting it complete.
+
+There is **no sorted-data trap** here. Digits are an ordered string whose
+positions carry meaning ("las dos últimas"), and each position is its own uniform
+draw.
+
+## 4. Uniformity: the legitimate question
+
+`analysis.uniformity_tests` runs chi-square tests per game: pooled digits (the
+verdict), each position (diagnostics), and the sign or La Quinta where the game
+draws one (verdicts).
+It reports `non_uniform` and `non_uniform_corrected`, Bonferroni over every row
+of the table. True is the bad outcome here, the opposite of a beats-chance
+column. `uniformity_report` adds each row's **detectable deviation**: the
+smallest relative over-representation of one cell the test would catch with 80%
+power, solved on the noncentral chi-square. A null result travels with its
+resolution, as everywhere else in the repo.
+
+Measured on fair synthetic machines, the corrected table flags something in 4.75%
+of 400 runs, against a nominal 5%. The test in the suite checks that rate rather
+than one seed, because a single seed fails one time in twenty by design.
+
+## 5. Strategies against exact chance
+
+`backtest.run_backtest` predicts every held-out draw from the draws strictly
+before it, with four strategies: the most frequent digit per position, the least
+frequent ("los que deben salir"), repeating the last number, and uniform random
+as the control.
+
+**The verdict is positional matches**, Binomial(4, 0.1) under chance. Every
+digit of every draw counts, so it has far more power than the exact-number hit
+rate. At 1 in 10,000 the exact rate is almost always zero: `exact_hit_mde(5000)`
+is above +100%. The prize categories (exact, last 3, last 2, last digit, sign) are
+reported beside the verdict with their expected counts. Four strategies on the
+same draws give `n_comparisons = 4`, and `beats_chance_corrected` is the column
+to read. A manifest is attached in `attrs`.
+
+`tests/test_chance.py` pins both halves. On a fair machine no strategy clears
+the corrected bar. On a machine with a planted bias (one digit at +100% in one
+position) `frequency` clears it and `random` does not. A detector that cannot
+find a real edge proves nothing by finding none.
+
+## 6. What a ticket returns
+
+`lottery/chance/prizes.py` is exact and reads no history. It is also the one
+place where a choice matters: not *which* number, but *how* it is played.
+
+| Way to play | Pays per peso staked | Before tax | After VAT and withholding (1,000-peso ticket) |
+| --- | --- | --- | --- |
+| Last 2 (*pata*), last 1 (*uña*) | 50×, 5× | 50.0% | 42.0% |
+| 4 digits any order, all different | 208× | 49.9% | 41.9% |
+| 3 digits any order, all different | 83× | 49.8% | 41.8% |
+| Súper Astro, 4 digits + sign | 42,000× / 1,000× / 100× | 50.0% | 36.1% |
+| Last 3 in order | 400× | 40.0% | 33.6% |
+| 4 digits in order | 4,500× | 45.0% | 30.2% |
+
+- **"Any order" pays the same for a repeated digit**, with fewer orderings to
+  win on: 1122 has 6 instead of 24, so the bet returns a quarter as much.
+- **VAT is inside the price**: a 500-peso ticket stakes 420. **Prizes over 48
+  UVT** (2,513,952 pesos) are withheld at 20%, so the net return can fall as the
+  stake grows.
+
+Sources, checked 2026-12-22. Chance: [Decreto 1350 de 2003, art.
+3](https://www1.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=8288),
+which sets a *minimum* structure; what a Cali ticket pays was not checked. Súper
+Astro: Coljuegos' Acuerdo 09 de 2024, art. 3.5.1, which also states the 50%
+theoretical return and that the categories are exclusive, and the operator's
+[simulator](https://superastro.com.co/simulador.php), which the tests reproduce
+to the peso. VAT on chance: DIAN oficio 16191 de 2018, read only as a search
+excerpt.
+
+## 7. Dashboard
+
+`dashboard/chance_page.py`, under **🔢 Chance y Súper Astro** in the selector,
+has four tabs: Datos (rows, sources, draw-number gaps), ¿Es pareja la balotera?,
+Estrategias contra el azar, and Premios y retorno, which compares every way to
+play the reader's own number. The pay table can be edited there. With no store the page falls back to `sample_data.synthetic_store_frame` and says so.
+
+## 8. Open questions
+
+- What La Quinta pays. No table was found, so `prizes.py` leaves it out.
+- Super Astro draws before sorteo #2524 (Luna) and #959 (Sol) are numbered but
+  not served by the form.
+- An official or longer Chontico source, possibly through a rendered fetch of
+  Gane's site.

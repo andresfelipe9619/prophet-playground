@@ -725,6 +725,30 @@ HELP = {
                        "40. Es la única forma de que el veredicto contra el mercado tenga resolución: "
                        "con 40 partidos casi cualquier ventaja real es invisible. Tarda minutos, así "
                        "que conviene mandarlo a segundo plano.",
+    # -- Chance y Súper Astro
+    "ch_store": "El archivo SQLite donde el scraper guarda los sorteos (`exported_data/chance.sqlite`). "
+                "Si no existe, la página usa sorteos sintéticos y lo dice arriba.",
+    "ch_game": "Cada juego tiene su propia balotera, así que se analiza por separado. Súper Astro Sol y "
+               "Luna vienen de la fuente oficial con número de sorteo; Chontico, de un tercero y sin él.",
+    "ch_tab_datos": "Qué sorteos hay, de qué fechas y fuentes, y si falta alguno. El número de sorteo "
+                    "oficial es consecutivo, así que un hueco en la numeración es un sorteo perdido.",
+    "ch_tab_uniformidad": "Prueba si cada cifra del 0 al 9 sale igual de seguido en cada posición, y si "
+                          "cada signo sale uno de cada doce veces. Es la única pregunta legítima en un "
+                          "juego de baloteras: si la máquina está desbalanceada.",
+    "ch_digit_chart": "Frecuencia observada de cada cifra en cada posición, contra el 10% que daría una "
+                      "balotera perfectamente pareja.",
+    "ch_tab_estrategias": "Las estrategias que la gente juega, evaluadas sorteo por sorteo usando solo "
+                          "los sorteos anteriores, y comparadas con lo que acierta el azar exacto.",
+    "ch_windows": "Cuántos de los sorteos más recientes se usan para evaluar. Cada uno se predice solo "
+                  "con los anteriores. Más sorteos = prueba más sensible.",
+    "ch_strategy_chart": "Posiciones acertadas por sorteo de cada estrategia, con su intervalo de "
+                         "confianza del 95%, contra el 0,4 que acierta el azar con 4 cifras.",
+    "ch_tab_premios": "Lo que devuelve en promedio cada forma de jugar tu número, exacto, después de "
+                      "IVA y retención.",
+    "ch_payout": "Cuántas veces lo apostado paga esta categoría. Lo fija el operador; revisa tu boleto.",
+    "ch_number": "Las cuatro cifras que jugarías. Las modalidades cortas usan las últimas. No cambia la "
+                 "probabilidad, salvo en «cualquier orden», donde repetir cifras te quita combinaciones.",
+    "ch_paid": "El total que entregas en caja. El 19% de IVA va incluido: de $500, apuestas $420.",
 }
 
 
@@ -1110,6 +1134,42 @@ PLAIN = {
                "quien quedó por delante. Eso es imposible en una clasificación real y es la "
                "huella de diferencias guardadas como si fueran tiempos totales.",
     },
+    # -- Chance y Súper Astro
+    "ch_tab_datos": {
+        "veo": "Cuántos sorteos hay de cada juego, desde cuándo, de qué fuente, y si la numeración "
+               "oficial tiene huecos.",
+        "concluyo": "Si no faltan sorteos, el historial está completo para ese rango y el resto de la "
+                    "página se calcula sobre todo lo que pasó, no sobre una parte.",
+        "ojo": "Completo **no** significa útil para predecir: un historial perfecto de una balotera "
+               "justa sigue sin decir nada del próximo sorteo.",
+    },
+    "ch_tab_uniformidad": {
+        "veo": "Si cada cifra del 0 al 9 sale más o menos el 10% de las veces en cada posición, y cada "
+               "signo uno de cada doce.",
+        "concluyo": "Si ninguna prueba se marca después de corregir, la balotera se comporta como debe. "
+                    "La línea de «desviación detectable» dice qué tan pequeño era el sesgo que estos "
+                    "datos habrían podido ver.",
+        "ojo": "«No se detectó sesgo» **no** es «la balotera es perfecta»: es que no hay uno más grande "
+               "que la desviación detectable. Y una cifra que salió más en el pasado no tiene más "
+               "probabilidad de salir mañana.",
+    },
+    "ch_tab_estrategias": {
+        "veo": "Cuántas posiciones acierta cada estrategia popular por sorteo, contra lo que acierta "
+               "el azar exacto (0,4 de las 4 cifras).",
+        "concluyo": "Si ninguna le gana con la corrección, elegir los números «que más salen» o «los "
+                    "que deben salir» vale exactamente lo mismo que elegirlos al azar.",
+        "ojo": "Una estrategia por encima del azar **sin corregir** es lo que se espera por suerte de "
+               "vez en cuando con cuatro estrategias a la vez; solo la columna corregida cuenta, y aun "
+               "así lo primero a sospechar son los datos.",
+    },
+    "ch_tab_premios": {
+        "veo": "Cada forma de jugar tu número, cada cuánto gana y qué parte de lo que pagas vuelve en "
+               "promedio, ya con impuestos.",
+        "concluyo": "Qué número eliges no importa, pero **cómo** lo juegas sí: unas modalidades devuelven "
+                    "más que otras por la misma plata.",
+        "ojo": "La mejor modalidad **no** es una forma de ganar: es la que pierde más despacio. Todas "
+               "devuelven menos de la mitad de lo que pagas, y eso es el diseño del juego, no mala suerte.",
+    },
 }
 
 # A one-line "how to read it" printed under a chart's title, before the figure.
@@ -1185,6 +1245,11 @@ READ = {
     "cy_model_vs_baseline": "Cada punto es un ciclista. Sobre la diagonal, el modelo lo ve mejor "
                             "que el ranking; debajo, peor.",
     "cy_eval_chart": "Más abajo es mejor. Compara cada línea con la del ranking, no con cero.",
+    "ch_digit_chart": "Compara cada barra con la línea punteada del 10%. Ninguna cae justo encima: "
+                      "esa diferencia es ruido normal, y la prueba de arriba dice si alguna es más "
+                      "que ruido.",
+    "ch_strategy_chart": "Si la barra de error de una estrategia cruza la línea del azar, no se "
+                         "distingue de elegir al azar.",
 }
 
 # The jargon, defined once. Rendered as an expander in the sidebar of every page.
@@ -1274,6 +1339,12 @@ GLOSSARY = [
      "La forma estándar de convertir «una fuerza por ciclista» en la probabilidad de un orden de "
      "llegada completo: el más fuerte gana con probabilidad proporcional a su fuerza, se lo quita "
      "de la lista, y se repite para el segundo puesto."),
+    ("Súper Astro",
+     "Juego de cuatro cifras más un signo del zodiaco, con dos sorteos: Sol y Luna. Acertar las "
+     "cuatro cifras y el signo es una probabilidad en 120.000."),
+    ("Chance",
+     "Apostar a las últimas cifras del número que saca un sorteo con nombre (Chontico, Dorado, una "
+     "lotería). Acertar cuatro cifras es una probabilidad en 10.000, sin importar qué número elijas."),
 ]
 
 
