@@ -19,17 +19,50 @@ from __future__ import annotations
 
 import unicodedata
 
-# Each game: its family (which source and contract it shares), and what is drawn
-# beside the four-digit number — a zodiac sign, or La Quinta where the source
-# publishes it (Chontico, from mid-2025).
-GAMES = {
-    "astro_sol": {"family": "astro", "has_sign": True, "has_quinta": False, "label": "Súper Astro Sol"},
-    "astro_luna": {"family": "astro", "has_sign": True, "has_quinta": False, "label": "Súper Astro Luna"},
-    "chontico_dia": {"family": "chontico", "has_sign": False, "has_quinta": True, "label": "Chontico Día"},
-    "chontico_noche": {"family": "chontico", "has_sign": False, "has_quinta": True, "label": "Chontico Noche"},
-    "chontico_noche_jueves": {"family": "chontico", "has_sign": False, "has_quinta": True,
-                              "label": "Chontico Noche Jueves"},
+# family -> (label, its draws of the day as {suffix: label}). One machine per
+# draw, so "Caribeña Día" and "Caribeña Noche" are two games.
+_DAY, _NIGHT, _AFTERNOON, _MORNING = "Día", "Noche", "Tarde", "Mañana"
+_CHANCE_FAMILIES = {
+    "chontico": ("Chontico", {"dia": _DAY, "noche": _NIGHT, "noche_jueves": "Noche Jueves"}),
+    "caribena": ("Caribeña", {"dia": _DAY, "noche": _NIGHT}),
+    "sinuano": ("Sinuano", {"dia": _DAY, "noche": _NIGHT}),
+    "dorado": ("Dorado", {"manana": _MORNING, "tarde": _AFTERNOON, "noche": _NIGHT}),
+    "cafeterito": ("Cafeterito", {"tarde": _AFTERNOON, "noche": _NIGHT}),
+    "antioquenita": ("Antioqueñita", {"dia": _DAY, "tarde": _AFTERNOON}),
+    "paisita": ("Paisita", {"dia": _DAY, "noche": _NIGHT}),
+    "fantastica": ("Fantástica", {"dia": _DAY, "noche": _NIGHT}),
+    "motilon": ("Motilón", {"tarde": _AFTERNOON, "noche": _NIGHT}),
+    "culona": ("Culona", {"dia": _DAY, "noche": _NIGHT}),
+    "paisita_3": ("Paisita 3", {}),
+    "pijao_oro": ("Pijao de Oro", {}),
+    "saman": ("Samán de la Suerte", {}),
 }
+_LOTTERIES = {
+    "valle": "Valle", "cauca": "Cauca", "manizales": "Manizales", "quindio": "Quindío", "risaralda": "Risaralda",
+    "medellin": "Medellín", "bogota": "Bogotá", "boyaca": "Boyacá", "cundinamarca": "Cundinamarca",
+    "cruz_roja": "Cruz Roja", "santander": "Santander", "huila": "Huila", "meta": "Meta", "tolima": "Tolima",
+}
+
+
+def _game(kind, family, label):
+    return {"kind": kind, "family": family, "label": label, "has_sign": kind == "astro",
+            "has_quinta": kind == "chance", "has_serie": kind == "loteria"}
+
+
+# Each game: its kind, its family (the page it is published on), and what is
+# drawn beside the four-digit number — a zodiac sign (Súper Astro), La Quinta
+# where the source publishes it (chance), or a series (the lotteries).
+GAMES = {
+    "astro_sol": _game("astro", "astro", "Súper Astro Sol"),
+    "astro_luna": _game("astro", "astro", "Súper Astro Luna"),
+}
+for _family, (_label, _draws) in _CHANCE_FAMILIES.items():
+    for _suffix, _draw in _draws.items():
+        GAMES[f"{_family}_{_suffix}"] = _game("chance", _family, f"{_label} {_draw}")
+    if not _draws:
+        GAMES[_family] = _game("chance", _family, _label)
+for _key, _name in _LOTTERIES.items():
+    GAMES[f"loteria_{_key}"] = _game("loteria", f"loteria_{_key}", f"Lotería {_name}")
 
 FAMILIES = sorted({spec["family"] for spec in GAMES.values()})
 

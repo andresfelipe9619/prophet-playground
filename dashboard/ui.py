@@ -728,8 +728,14 @@ HELP = {
     # -- Chance y Súper Astro
     "ch_store": "El archivo SQLite donde el scraper guarda los sorteos (`exported_data/chance.sqlite`). "
                 "Si no existe, la página usa sorteos sintéticos y lo dice arriba.",
-    "ch_game": "Cada juego tiene su propia balotera, así que se analiza por separado. Súper Astro Sol y "
-               "Luna vienen de la fuente oficial con número de sorteo; Chontico, de un tercero y sin él.",
+    "ch_kind": "Chance: los sorteos propios de las casas de apuestas. Súper Astro: cuatro cifras y signo. "
+               "Loterías: su número de cuatro cifras, con el que también se juega chance.",
+    "ch_game": "Cada sorteo tiene su propia balotera, así que se analiza por separado. Súper Astro, Valle y "
+               "Medellín vienen de fuentes oficiales con número de sorteo; el chance, de un tercero y sin él.",
+    "ch_overview_uniform": "La misma prueba para cada balotera, corregida por cuántas se miran. Entre "
+                           "cuarenta juegos, el peor siempre parece sospechoso: por eso hay corrección.",
+    "ch_overview_strategies": "Cada estrategia elige con el historial de su propio juego, y los aciertos de "
+                              "todos se suman. Con tantos sorteos se vería una ventaja mucho más pequeña.",
     "ch_tab_datos": "Qué sorteos hay, de qué fechas y fuentes, y si falta alguno. El número de sorteo "
                     "oficial es consecutivo, así que un hueco en la numeración es un sorteo perdido.",
     "ch_tab_uniformidad": "Prueba si cada cifra del 0 al 9 sale igual de seguido en cada posición, y si "
@@ -1142,6 +1148,20 @@ PLAIN = {
                     "página se calcula sobre todo lo que pasó, no sobre una parte.",
         "ojo": "Completo **no** significa útil para predecir: un historial perfecto de una balotera "
                "justa sigue sin decir nada del próximo sorteo.",
+    },
+    "ch_overview_uniform": {
+        "veo": "Una fila por juego: qué tan compatible es su historial con una balotera pareja, de la más "
+               "rara a la más normal.",
+        "concluyo": "Si ninguna queda marcada con la corrección, no hay una balotera que valga la pena perseguir.",
+        "ojo": "Estar de primero en la tabla **no** es una pista: alguna tiene que ir de primera, aunque todas "
+               "sean perfectas.",
+    },
+    "ch_overview_strategies": {
+        "veo": "Cuánto acierta cada estrategia sumando todos los juegos, contra el azar exacto.",
+        "concluyo": "Si ni con todos los sorteos juntos hay ventaja, no hay un juego local donde «los que más "
+                    "salen» funcione de forma general.",
+        "ojo": "Una ventaja menor que la detectable **no** queda descartada, pero tampoco alcanzaría: jugando "
+               "se pierde más de la mitad de lo que se paga.",
     },
     "ch_tab_uniformidad": {
         "veo": "Si cada cifra del 0 al 9 sale más o menos el 10% de las veces en cada posición, y cada "

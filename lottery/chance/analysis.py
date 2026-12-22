@@ -70,6 +70,25 @@ def uniformity_tests(frame: pd.DataFrame, alpha: float = DEFAULT_ALPHA) -> pd.Da
     return table
 
 
+def uniformity_overview(frame: pd.DataFrame, alpha: float = DEFAULT_ALPHA) -> pd.DataFrame:
+    """One row per game: its pooled digits against uniform, corrected over the games.
+
+    The table to read when asking "is any machine off?" about all of them at
+    once. Looking at forty games and picking the worst one is forty tests, so
+    the threshold is alpha over the number of games.
+    """
+    rows = []
+    for game in sorted(frame["Game"].unique()):
+        digits = digit_matrix(frame, game)
+        row = _chi2_row(game, "pooled_digits", np.bincount(digits.ravel(), minlength=DIGITS))
+        rows.append({**row, "n_draws": len(digits), "detectable_deviation": detectable_deviation(row["n"], DIGITS)})
+    table = pd.DataFrame(rows)
+    table["bonferroni_threshold"] = alpha / len(table)
+    table["non_uniform"] = table["p_value"] < alpha
+    table["non_uniform_corrected"] = table["p_value"] < table["bonferroni_threshold"]
+    return table
+
+
 def detectable_deviation(n_observations: int, cells: int, alpha: float = DEFAULT_ALPHA,
                          power: float = DEFAULT_POWER) -> float:
     """Smallest relative over-representation of one cell a chi-square test detects.

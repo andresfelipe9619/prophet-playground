@@ -365,6 +365,17 @@ def test_status_and_clis_read_the_store(tmp_path, capsys):
     assert "astro_luna" in out and "beats_chance_corrected" in out
 
 
+def test_one_refused_row_costs_its_day_and_not_the_batch(tmp_path):
+    store = str(tmp_path / "chance.sqlite")
+    rows = synthetic_raw(n_draws=5, first_sorteo=7400).to_dict("records")
+    rows[1]["Sorteo"] = "4701"
+    lookups = [{"Game": row["Game"], "Date": row["Date"], "Found": "1"} for row in rows]
+    refused = scraper._flush(rows, lookups, store, append_to_store)
+    assert [item["Date"] for item in refused] == [rows[1]["Date"]]
+    assert read_store(store)["Sorteo"].tolist() == ["7400", "7402", "7403", "7404"]
+    assert rows[1]["Date"] not in scraper._asked_dates(store, "astro_luna")
+
+
 def test_an_unknown_sign_is_reported_and_asked_again_not_stored(tmp_path):
     class TypoSession(FakeSession):
         def post(self, url, data, headers, timeout):

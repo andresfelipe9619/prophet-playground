@@ -1,9 +1,14 @@
-# Chance and Súper Astro
+# Chance, Súper Astro and the lotteries
 
-The fourth surface and the second lottery family: Colombian digit games. **Súper
-Astro** draws four digits and a zodiac sign twice a day (Sol, Luna). **Chance**
-is a bet on the last digits of a named draw. Here that draw is **Chontico**
-(Día, Noche, Noche Jueves), one of the draws sold at Cali's points of sale (Gane).
+The fourth surface and the second lottery family: the Colombian games sold at a
+Gane counter, all of which draw a four-digit number.
+
+- **Súper Astro** (Sol, Luna): four digits and a zodiac sign.
+- **Chance**: a bet on the last digits of a named draw. Thirteen families have
+  their own draws: Chontico, Caribeña, Sinuano, Dorado, Cafeterito, Antioqueñita,
+  Paisita, Paisita 3, Fantástica, Motilón, Culona, Pijao de Oro and Samán.
+- **The fourteen lotteries** (Valle, Cauca, Manizales, Medellín...): the top
+  prize's four digits, which chance is also played on, plus a ticket series.
 
 Same premise as Baloto ([domain and premise](domain-and-premise.md)): every digit
 comes out of a physical machine uniformly and independently, so no strategy beats
@@ -22,12 +27,35 @@ draws**, so the tests have finer resolution (§5).
 
 | Source | Games | Depth | Draw number | Use |
 | --- | --- | --- | --- | --- |
-| `superastro.com.co/historico.php` (operator) | Sol, Luna | Luna from 2010-12-02 (sorteo #2524); Sol seen from 2011-03-09 (#959) | yes | source of record |
-| `lotteryguru.com` results history (third party) | Astro, Chontico | from 2025-01-01, ten dates per page | no | Chontico's only source; for Astro a cross-check that is never stored |
-| Press (El Tiempo, Portafolio, Caracol, Claro Sports) | all | years, one article per day | sometimes | not scraped |
+| `superastro.com.co/historico.php` (operator) | Sol, Luna | Luna from 2010-12-02 (#2524), Sol from 2010-12-03 (#881) | yes | source of record |
+| Lotería del Valle's own results table | Valle | every draw from June 2023 | yes | source of record |
+| datos.gov.co `4w3i-wxax` (Lotería de Medellín) | Medellín | every draw from January 2007, a couple of months behind | yes | source of record |
+| datos.gov.co `i3kx-3zps` (Coljuegos, CC BY-SA 4.0) | the fourteen lotteries | January 2020 to September 2023 | yes | fills what the official pages lack |
+| `lotteryguru.com` results history (third party) | everything | from 2025-01-01 | no | the only source for chance and for twelve lotteries since 2025; a cross-check, never stored, for the three above |
 
-No official Chontico source was found: `chontico.com.co` does not resolve, and
-`gane.com.co` renders with JavaScript and served no text to a plain fetch.
+**Coljuegos dates a draw by when it was reported**, one to ten days late, and
+batches some: five Cauca draws share 2020-03-30. Its numbers and series agreed
+with the official source on all 202 draws they share (15 Valle, 187 Medellín). So
+its rows are ordered by draw number and are the only ones allowed to share a
+date. It also stores numbers as numbers; "596" is padded back to "0596".
+
+**Twelve lotteries have a hole** between September 2023 and January 2025, where
+one source ends and the other begins. `date_gaps` finds it and the page says so.
+
+**Lotteryguru is checked, not trusted.** Against the official sources its numbers
+agreed on 102 of 102 Valle draws and 91 of 93 Medellín draws. Which side is wrong
+on the other two (2025-06-27 and 2026-06-05) was not checked.
+
+**Lotteryguru limits requests.** It refused further pages after about 450 at one
+every 1.2 seconds, and its notice offers an API by email. The scraper recognises
+the notice, stores what it had read, stops, and by default waits six seconds
+between pages. Loaded so far: Chontico, Cafeterito, Caribeña, Sinuano, Paisita 3
+and the lotteries. Dorado, Antioqueñita, Paisita, Fantástica, Motilón, Culona,
+Pijao de Oro and Samán are supported but have no history loaded yet.
+
+No official source was found for the chance draws. Gane's site is an application
+whose configuration embeds an access token for its content system. The token is
+Gane's, so it is not used here.
 
 **The operator's form is the deep source.** `historico.php` answers a POST of
 `fecha_sol` / `fecha_luna` with that day's draw. The response filters the queried
@@ -44,10 +72,12 @@ a do-follow backlink. The dashboard credits it wherever its rows are shown.
 ```bash
 python -m lottery.chance.scraper superastro --game luna --start 2010-01-01   # resumable
 python -m lottery.chance.scraper superastro --game sol  --start 2010-01-01
-python -m lottery.chance.scraper lotteryguru --family chontico               # all pages
+python -m lottery.chance.scraper loterias                                    # the three open sources, one request each
+python -m lottery.chance.scraper lotteryguru --family chontico               # all pages; any family in FAMILIES
 python -m lottery.chance.scraper lotteryguru --family astro --pages 1-3 --dry-run
 python -m lottery.chance.scraper status                                       # rows, span, gaps
 python -m lottery.chance.backtest --games astro_luna --n-windows 2000
+python -m lottery.chance.backtest --pooled                                   # every game at once
 ```
 
 Everything goes into `exported_data/chance.sqlite` (gitignored) through
@@ -57,7 +87,7 @@ holds every date asked of the operator.
 ## 3. The contract and its traps
 
 Raw rows are all text: `Date` (ISO), `Game`, `Sorteo`, `Number`, `Sign`,
-`Source`. `Number` is text because "0460" read as an int is 460. The text columns
+`Serie`, `Source`. `Number` is text because "0460" read as an int is 460. The text columns
 are pinned to `object` dtype: pandas 3 makes `astype(str)` return its new `str`
 dtype, the store refuses a dtype change on append, and a store written under one
 pandas then could not be appended to under the other. That happened once during
@@ -81,7 +111,11 @@ the first scrape.
   scrape stores nothing for such a day and does not log it as asked, so the next
   run asks it again. It names the day and exits 1 at the end, rather than
   stopping hours into the run.
-- A missing or unexpected sign, a duplicate (Game, Date), and a **draw number
+- **A mistyped draw number.** The operator published Luna 7401 (2024-05-25) as
+  4701. It sits between 7400 and 7402, so it is listed in `SORTEO_CORRECTIONS`.
+  A row out of order that is not listed there is refused, and it costs its own
+  day, not the batch of fifty it came in.
+- A missing or unexpected sign or series, a duplicate (Game, Date), and a **draw number
   that does not increase with the date**.
 
 **The draw number is the completeness check.** `sorteo_gaps` lists exactly which
@@ -109,6 +143,15 @@ Measured on fair synthetic machines, the corrected table flags something in 4.75
 of 400 runs, against a nominal 5%. The test in the suite checks that rate rather
 than one seed, because a single seed fails one time in twenty by design.
 
+`uniformity_overview` asks it of every game at once, one row each, corrected over
+the games. Picking the worst of forty machines is forty tests.
+
+**A false alarm worth remembering.** Coljuegos' secondary prizes ("secos") are a
+hundred thousand more draws, and testing them flagged Quindío at p ≈ 4e-13 while
+the other thirteen lotteries looked fair. In draw 2808 (May 2022) the number 7769
+is entered 170 times, once per series. Without that draw Quindío's p is 0.35. It
+was a record-keeping artefact, not a machine, and it is why secos are not loaded.
+
 ## 5. Strategies against exact chance
 
 `backtest.run_backtest` predicts every held-out draw from the draws strictly
@@ -123,6 +166,10 @@ is above +100%. The prize categories (exact, last 3, last 2, last digit, sign) a
 reported beside the verdict with their expected counts. Four strategies on the
 same draws give `n_comparisons = 4`, and `beats_chance_corrected` is the column
 to read. A manifest is attached in `attrs`.
+
+`run_pooled` scores each strategy over every game at once. Each pick still sees
+only its own game's past. Pooling is what makes a null result informative: the
+edge one lottery could reveal is many times larger than what all of them can.
 
 `tests/test_chance.py` pins both halves. On a fair machine no strategy clears
 the corrected bar. On a machine with a planted bias (one digit at +100% in one
@@ -160,7 +207,7 @@ excerpt.
 
 ## 7. Dashboard
 
-`dashboard/chance_page.py`, under **🔢 Chance y Súper Astro** in the selector,
+`dashboard/chance_page.py`, under **🔢 Chance, Astro y loterías** in the selector,
 has four tabs: Datos (rows, sources, draw-number gaps), ¿Es pareja la balotera?,
 Estrategias contra el azar, and Premios y retorno, which compares every way to
 play the reader's own number. The pay table can be edited there. With no store the page falls back to `sample_data.synthetic_store_frame` and says so.
@@ -170,5 +217,6 @@ play the reader's own number. The pay table can be edited there. With no store t
 - What La Quinta pays. No table was found, so `prizes.py` leaves it out.
 - Super Astro draws before sorteo #2524 (Luna) and #959 (Sol) are numbered but
   not served by the form.
-- An official or longer Chontico source, possibly through a rendered fetch of
-  Gane's site.
+- An official or longer source for the chance draws, and the lotteries between
+  September 2023 and January 2025. Several lotteries publish older results one draw at a
+  time (Quindío, Boyacá, Tolima as PDF acts).

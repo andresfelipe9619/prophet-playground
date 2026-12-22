@@ -1,6 +1,7 @@
-"""Scrape Super Astro and Chontico results into the digit-game contract.
+"""Scrape Súper Astro, chance and lottery results into the digit-game contract.
 
-Two sources, used for different things:
+Two sources here, used for different things (the lotteries' official data is in
+`loterias.py`):
 
 - **superastro.com.co** (the operator). `historico.php` answers a POST of one
   date (`fecha_sol` / `fecha_luna`) with that day's draw and its official draw
@@ -9,13 +10,15 @@ Two sources, used for different things:
   history is ~12,000 requests and is resumable by design — every date asked is
   logged, found or not, and never asked again.
 - **lotteryguru.com** (a third party). Paginated HTML from 2025-01-01, ten
-  dates per page. The only source found for Chontico; for Super Astro it is a
-  cross-check. Its terms (clause 2.10) allow copying to *other websites* only
+  dates per page. The only source found for the chance draws, and for twelve
+  lotteries since 2025; where an official source is read (`OFFICIAL_FAMILIES`)
+  it is only compared. Its terms (clause 2.10) allow copying to *other websites* only
   with a do-follow backlink, so a published surface built on it must credit it.
 
 Usage:
     python -m lottery.chance.scraper superastro --game luna --start 2004-01-01 --end 2026-12-21
     python -m lottery.chance.scraper lotteryguru --family chontico --pages 1-72
+    python -m lottery.chance.scraper loterias
     python -m lottery.chance.scraper status
 
 The parsers do no I/O and raise rather than skip, like `lottery/utils/scraper.py`:
@@ -33,7 +36,7 @@ from datetime import date, datetime, timedelta
 import pandas as pd
 from bs4 import BeautifulSoup
 
-from lottery.chance.common import normalise_sign
+from lottery.chance.common import FAMILIES, GAMES, normalise_sign
 
 DEFAULT_STORE = "exported_data/chance.sqlite"
 LOOKUP_TABLE = "chance_lookups"
@@ -42,15 +45,40 @@ LOOKUP_SCHEMA_VERSION = "1"
 SUPERASTRO_URL = "https://superastro.com.co/historico.php"
 SUPERASTRO_FIELDS = {"sol": "fecha_sol", "luna": "fecha_luna"}
 
-LOTTERYGURU_URLS = {
-    "astro": "https://lotteryguru.com/colombia-lottery-results/co-astro/co-astro-results-history",
-    "chontico": "https://lotteryguru.com/colombia-lottery-results/co-chontico/co-chontico-results-history",
+# The site refused further pages after about 450 at one every 1.2 seconds.
+LOTTERYGURU_DELAY = 6.0
+# family -> the slug its Lotteryguru page uses, where it is not the family's own name.
+_LOTTERYGURU_SLUGS = {
+    "dorado": "el-dorado", "fantastica": "la-fantastica", "pijao_oro": "pijao-de-oro", "saman": "saman-de-la-suerte",
+    "paisita_3": "paisita-3",
+    **{f"loteria_{name}": f"loteria-de-{name}" for name in ("manizales", "risaralda", "medellin", "bogota", "boyaca",
+                                                            "cundinamarca", "santander")},
+    **{f"loteria_{name}": f"loteria-del-{name}" for name in ("valle", "cauca", "quindio", "huila", "meta", "tolima")},
+    "loteria_cruz_roja": "loteria-de-la-cruz-roja",
 }
+
+
+def _lotteryguru_url(family: str) -> str:
+    slug = _LOTTERYGURU_SLUGS.get(family, family)
+    return f"https://lotteryguru.com/colombia-lottery-results/co-{slug}/co-{slug}-results-history"
+
+
+LOTTERYGURU_URLS = {family: _lotteryguru_url(family) for family in FAMILIES}
+# Families whose official source is read directly. Lotteryguru's copy is compared
+# with it and never stored: stored first, it would make the store keep the row
+# without a draw number.
+OFFICIAL_FAMILIES = ("astro", "loteria_valle", "loteria_medellin")
 # Lotteryguru's per-draw labels, mapped to this project's game keys.
 LOTTERYGURU_LABELS = {
-    "astro": {"sol": "astro_sol", "luna": "astro_luna"},
-    "chontico": {"dia": "chontico_dia", "noche": "chontico_noche", "noche jueves": "chontico_noche_jueves"},
+    family: {game.removeprefix(family).strip("_").replace("_", " "): game
+             for game, spec in GAMES.items() if spec["family"] == family}
+    for family in FAMILIES
 }
+
+# Draw numbers the operator mistyped, each settled by the draws on either side
+# (that week runs 7400, "4701", 7402). Listed, not inferred: a number that is
+# merely out of order is reported and left out.
+SORTEO_CORRECTIONS = {("astro_luna", "2024-05-25", "4701"): "7401"}
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; research script)", "Accept-Language": "es-CO,es;q=0.9"}
 
@@ -115,7 +143,8 @@ def parse_superastro_lookup(html: str, day: str, game: str) -> dict | None:
     if len(table_rows) > 1:
         raise ScrapeError(f"The operator lists {len(table_rows)} different {game} draws for {day}: {table_rows}")
     row = table_rows[0]
-    return {"Date": row["Date"], "Game": f"astro_{game}", "Sorteo": row["Sorteo"],
+    sorteo = SORTEO_CORRECTIONS.get((f"astro_{game}", day, row["Sorteo"]), row["Sorteo"])
+    return {"Date": row["Date"], "Game": f"astro_{game}", "Sorteo": sorteo,
             "Number": row["Number"], "Sign": normalise_sign(row["Sign"]), "Source": "superastro"}
 
 
@@ -170,7 +199,7 @@ def scrape_superastro(game: str, start: str, end: str, store_path: str = DEFAULT
 
     A day whose row does not fit the contract (in practice: a sign spelled in
     a way `common.normalise_sign` does not know, such as the operator's own
-    "Acurio") is **not** logged as asked, so the next run asks it again, and
+    "Acurio", or a draw number out of order) is **not** logged as asked, so the next run asks it again, and
     is returned in `unparsed` with the reason. The run carries on rather than
     stopping hours into a scrape, and the CLI exits non-zero if any remain —
     loud, but at the end instead of in the middle.
@@ -195,7 +224,9 @@ def scrape_superastro(game: str, start: str, end: str, store_path: str = DEFAULT
                 pending_rows.append(row)
                 found += 1
         if len(pending_log) >= batch or i == len(days):
-            _flush(pending_rows, pending_log, store_path, append_to_store)
+            refused = _flush(pending_rows, pending_log, store_path, append_to_store)
+            unparsed.extend(refused)
+            found -= len(refused)
             log(f"  {i}/{len(days)} asked, {found} draw(s) found, up to {day}")
             pending_rows, pending_log = [], []
         time.sleep(delay)
@@ -206,14 +237,31 @@ def scrape_superastro(game: str, start: str, end: str, store_path: str = DEFAULT
     return {"asked": len(days), "found": found, "unparsed": unparsed}
 
 
-def _flush(rows, lookups, store_path, append_to_store):
-    from core.storage import append_frame
+def _flush(rows, lookups, store_path, append_to_store) -> list[dict]:
+    """Store a batch and log its days; return the days whose row was refused.
 
-    if rows:
-        append_to_store(pd.DataFrame(rows), store_path)
+    A batch the contract refuses is retried a day at a time, so one mistyped
+    draw number costs that day and not the fifty around it.
+    """
+    from core.storage import append_frame
+    from lottery.chance.common import ChanceFormatError
+
+    refused = []
+    try:
+        if rows:
+            append_to_store(pd.DataFrame(rows), store_path)
+    except ChanceFormatError:
+        for row in rows:
+            try:
+                append_to_store(pd.DataFrame([row]), store_path)
+            except ChanceFormatError as error:
+                refused.append({"Date": row["Date"], "reason": f"sorteo {row['Sorteo']}: {error}"})
+    bad_days = {item["Date"] for item in refused}
+    lookups = [entry for entry in lookups if entry["Date"] not in bad_days]
     if lookups:
         append_frame(pd.DataFrame(lookups).astype(str).astype(object), store_path, LOOKUP_TABLE, LOOKUP_SCHEMA_VERSION,
                      key=["Game", "Date"], on_duplicate="skip")
+    return refused
 
 
 def _asked_dates(store_path: str, game: str) -> set[str]:
@@ -236,6 +284,29 @@ def _date_range(start: str, end: str) -> list[str]:
 
 # --- lotteryguru.com --------------------------------------------------------------
 
+def _lotteryguru_draws(block, labels, day):
+    """(label, digits box, extras box) for each draw in a date block.
+
+    A game drawn once a day has no label, just the digits; one drawn several
+    times has a label before each.
+    """
+    draw_labels = block.select("div.lg-label-withlines")
+    if set(labels) == {""}:
+        if draw_labels:
+            raise ScrapeError(f"A single-draw game with labelled draws on {day}.")
+        return [("", block.select_one("div.lg-center-flex"), block.select_one("div.lg-draw-additional"))]
+    if not draw_labels:
+        raise ScrapeError(f"A date block ({day}) with no draws.")
+    draws = []
+    for label in draw_labels:
+        name = _fold_label(label.get_text())
+        if name not in labels:
+            raise ScrapeError(f"Unknown draw label {label.get_text().strip()!r} on {day}.")
+        draws.append((name, label.find_next_sibling("div", class_="lg-center-flex"),
+                      label.find_next_sibling("div", class_="lg-draw-additional")))
+    return draws
+
+
 def parse_lotteryguru_page(html: str, family: str) -> list[dict]:
     """Every draw on one Lotteryguru results-history page, as raw contract rows.
 
@@ -255,28 +326,23 @@ def parse_lotteryguru_page(html: str, family: str) -> list[dict]:
     rows = []
     for block in blocks:
         day = _lotteryguru_date(block)
-        draw_labels = block.select("div.lg-label-withlines")
-        if not draw_labels:
-            raise ScrapeError(f"A date block ({day}) with no draws.")
-        for label in draw_labels:
-            name = _fold_label(label.get_text())
-            if name not in labels:
-                raise ScrapeError(f"Unknown draw label {label.get_text().strip()!r} on {day}.")
-            numbers_box = label.find_next_sibling("div", class_="lg-center-flex")
-            extra_box = label.find_next_sibling("div", class_="lg-draw-additional")
+        for name, numbers_box, extra_box in _lotteryguru_draws(block, labels, day):
+            game = labels[name]
             if numbers_box is None:
-                raise ScrapeError(f"No digits for {name} on {day}.")
+                raise ScrapeError(f"No digits for {game} on {day}.")
             digits = [li.get_text().strip() for li in numbers_box.select("li.lg-number")]
             if not digits or not all(d.isdigit() and len(d) == 1 for d in digits):
-                raise ScrapeError(f"Unreadable digits {digits} for {name} on {day}.")
-            sign = ""
-            if family == "astro":
-                span = extra_box.find("span") if extra_box else None
+                raise ScrapeError(f"Unreadable digits {digits} for {game} on {day}.")
+            sign = serie = ""
+            span = extra_box.find("span") if extra_box else None
+            if GAMES[game]["has_sign"]:
                 if span is None:
-                    raise ScrapeError(f"No sign for {name} on {day}.")
+                    raise ScrapeError(f"No sign for {game} on {day}.")
                 sign = normalise_sign(span.get_text())
-            rows.append({"Date": day, "Game": labels[name], "Sorteo": "", "Number": "".join(digits),
-                         "Sign": sign, "Source": "lotteryguru"})
+            elif GAMES[game]["has_serie"] and span is not None:  # the page omits it now and then
+                serie = span.get_text().strip().zfill(3)
+            rows.append({"Date": day, "Game": game, "Sorteo": "", "Number": "".join(digits),
+                         "Sign": sign, "Serie": serie, "Source": "lotteryguru"})
     return rows
 
 
@@ -292,6 +358,10 @@ def _lotteryguru_date(block) -> str:
     return date(int(year), ENGLISH_MONTHS[month.lower()], int(day)).isoformat()
 
 
+class RateLimited(ScrapeError):
+    """The site asked for fewer requests. Stop; do not retry around it."""
+
+
 def lotteryguru_last_page(html: str) -> int:
     match = re.search(r'id="pageInfo"[^>]*lastPage="(\d+)"', html, flags=re.IGNORECASE)
     if not match:
@@ -303,46 +373,64 @@ def fetch_lotteryguru_page(family: str, page: int, session=None, timeout=30) -> 
     session = _session(session)
     url = LOTTERYGURU_URLS[family] + (f"?page={page}" if page > 1 else "")
     response = session.get(url, headers=HEADERS, timeout=timeout)
+    # The notice has been seen as a plain page, so the text is checked and not only the status.
+    if response.status_code == 429 or "exceeded the request rate limit" in response.text[:500]:
+        raise RateLimited(f"Lotteryguru is limiting requests (page {page} of {family}). Wait before asking again, "
+                          f"then resume with --pages {page}-N, or ask them for API access.")
     if response.status_code != 200:
         raise ScrapeError(f"{url}: HTTP {response.status_code}")
     response.encoding = "utf-8"
     return response.text
 
 
-def scrape_lotteryguru(family: str, pages=None, store_path: str = DEFAULT_STORE, delay: float = 1.5,
+def scrape_lotteryguru(family: str, pages=None, store_path: str = DEFAULT_STORE, delay: float = LOTTERYGURU_DELAY,
                        session=None, log=print) -> dict:
-    """Fetch pages (all of them by default); store Chontico, only compare Super Astro.
+    """Fetch pages (all of them by default) and store them, or only compare.
 
-    The operator publishes Super Astro itself, so a third party's copy is a
-    cross-check and is never written: rows that *disagree* are reported, because
+    Where the official source is read directly (`OFFICIAL_FAMILIES`), a third
+    party's copy is a cross-check and is never written: rows that *disagree* are reported, because
     a third party contradicting the operator is a finding.
-    """
-    from lottery.chance.processor import append_to_store
 
+    If the site limits requests half way, what was read is stored and
+    `RateLimited` is raised, so the pages already served are not asked again.
+    """
     first = fetch_lotteryguru_page(family, 1, session=session)
     pages = pages or range(1, lotteryguru_last_page(first) + 1)
-    rows = []
+    rows, limited = [], None
     for page in pages:
-        html = first if page == 1 else fetch_lotteryguru_page(family, page, session=session)
-        rows.extend(parse_lotteryguru_page(html, family))
         if page != 1:
             time.sleep(delay)
-    frame = pd.DataFrame(rows).drop_duplicates()
+        try:
+            html = first if page == 1 else fetch_lotteryguru_page(family, page, session=session)
+        except RateLimited as exc:
+            limited = exc
+            break
+        rows.extend(parse_lotteryguru_page(html, family))
+    if limited and not rows:
+        raise limited
+    result = _keep_lotteryguru(pd.DataFrame(rows).drop_duplicates(), family, store_path, log)
+    if limited:
+        raise limited
+    return result
+
+
+def _keep_lotteryguru(frame: pd.DataFrame, family: str, store_path: str, log) -> dict:
+    """Compare with what is stored, then store what no official source covers."""
+    from lottery.chance.processor import append_to_store
+
     disagreements = cross_check(frame, store_path)
     if not disagreements.empty:
         log(f"{len(disagreements)} row(s) disagree with the stored source; not stored:")
         log(disagreements.to_string(index=False))
         bad = set(zip(disagreements["Game"], disagreements["Date"], strict=True))
         frame = frame[[(g, d) not in bad for g, d in zip(frame["Game"], frame["Date"], strict=True)]]
-    if family == "astro":
-        # The operator is the source of record. Storing these first would make the
-        # store skip the official row later, and lose its draw number with it.
+    if family in OFFICIAL_FAMILIES:
         matched = len(frame) - len(_unmatched(frame, store_path))
-        log(f"astro: {matched} row(s) agree with the operator's, {len(disagreements)} disagree, "
+        log(f"{family}: {matched} row(s) agree with the official source, {len(disagreements)} disagree, "
             f"{len(frame) - matched} not stored yet to compare. Cross-check only; nothing written.")
         return {"parsed": len(frame), "disagreements": len(disagreements), "matched": matched}
     info = append_to_store(frame, store_path)
-    log(f"{family}: {len(frame)} row(s) parsed from {len(list(pages))} page(s); store now {info.get('n_rows')} rows.")
+    log(f"{family}: {len(frame)} row(s) read; store now {info.get('n_rows')} rows.")
     return {"parsed": len(frame), "disagreements": len(disagreements)}
 
 
@@ -370,9 +458,10 @@ def cross_check(frame: pd.DataFrame, store_path: str) -> pd.DataFrame:
         return frame.iloc[0:0]
     stored = read_store(store_path)
     merged = frame.merge(stored, on=["Game", "Date"], suffixes=("", "_stored"))
-    differs = (merged["Number"] != merged["Number_stored"]) | (merged["Sign"] != merged["Sign_stored"])
-    return merged.loc[differs, ["Game", "Date", "Number", "Sign", "Source", "Number_stored",
-                                "Sign_stored", "Source_stored"]]
+    published = [c for c in ("Number", "Sign", "Serie") if c in frame.columns]
+    differs = (merged[published].to_numpy() != merged[[f"{c}_stored" for c in published]].to_numpy()).any(axis=1)
+    return merged.loc[differs, ["Game", "Date", *published, "Source",
+                                *[f"{c}_stored" for c in published], "Source_stored"]]
 
 
 # --- CLI --------------------------------------------------------------------------
@@ -417,6 +506,8 @@ def main(argv=None) -> int:
     lg.add_argument("--pages", default=None, help="e.g. 1-72; all pages by default")
     lg.add_argument("--dry-run", action="store_true", help="print parsed rows, write nothing")
 
+    sub.add_parser("loterias", help="the lotteries' open data and official pages (from 2007 at the deepest)")
+
     sub.add_parser("status", help="what the store holds, with draw-number gaps")
 
     args = parser.parse_args(argv)
@@ -431,6 +522,10 @@ def main(argv=None) -> int:
                     print(row)
             return 0
         scrape_lotteryguru(args.family, pages, args.store)
+    elif args.command == "loterias":
+        from lottery.chance.loterias import import_lotteries
+
+        import_lotteries(args.store)
     else:
         print(status(args.store).to_string(index=False))
     return 0
