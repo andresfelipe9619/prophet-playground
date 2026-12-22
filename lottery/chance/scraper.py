@@ -311,11 +311,11 @@ def fetch_lotteryguru_page(family: str, page: int, session=None, timeout=30) -> 
 
 def scrape_lotteryguru(family: str, pages=None, store_path: str = DEFAULT_STORE, delay: float = 1.5,
                        session=None, log=print) -> dict:
-    """Fetch pages (all of them by default) and append rows not already stored.
+    """Fetch pages (all of them by default); store Chontico, only compare Super Astro.
 
-    For Super Astro, rows the official source already holds are kept as stored
-    (`on_duplicate="skip"`), and rows that *disagree* with it are reported, not
-    merged — a third party contradicting the operator is a finding.
+    The operator publishes Super Astro itself, so a third party's copy is a
+    cross-check and is never written: rows that *disagree* are reported, because
+    a third party contradicting the operator is a finding.
     """
     from lottery.chance.processor import append_to_store
 
@@ -334,9 +334,29 @@ def scrape_lotteryguru(family: str, pages=None, store_path: str = DEFAULT_STORE,
         log(disagreements.to_string(index=False))
         bad = set(zip(disagreements["Game"], disagreements["Date"], strict=True))
         frame = frame[[(g, d) not in bad for g, d in zip(frame["Game"], frame["Date"], strict=True)]]
+    if family == "astro":
+        # The operator is the source of record. Storing these first would make the
+        # store skip the official row later, and lose its draw number with it.
+        matched = len(frame) - len(_unmatched(frame, store_path))
+        log(f"astro: {matched} row(s) agree with the operator's, {len(disagreements)} disagree, "
+            f"{len(frame) - matched} not stored yet to compare. Cross-check only; nothing written.")
+        return {"parsed": len(frame), "disagreements": len(disagreements), "matched": matched}
     info = append_to_store(frame, store_path)
     log(f"{family}: {len(frame)} row(s) parsed from {len(list(pages))} page(s); store now {info.get('n_rows')} rows.")
     return {"parsed": len(frame), "disagreements": len(disagreements)}
+
+
+def _unmatched(frame: pd.DataFrame, store_path: str) -> pd.DataFrame:
+    """Rows whose (Game, Date) the store does not hold."""
+    import os
+
+    from core.storage import table_exists
+    from lottery.chance.processor import STORE_TABLE, read_store
+
+    if not os.path.exists(store_path) or not table_exists(store_path, STORE_TABLE):
+        return frame
+    stored = set(read_store(store_path)[["Game", "Date"]].itertuples(index=False, name=None))
+    return frame[[key not in stored for key in zip(frame["Game"], frame["Date"], strict=True)]]
 
 
 def cross_check(frame: pd.DataFrame, store_path: str) -> pd.DataFrame:

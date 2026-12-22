@@ -23,7 +23,7 @@ draws**, so the tests have finer resolution (§5).
 | Source | Games | Depth | Draw number | Use |
 | --- | --- | --- | --- | --- |
 | `superastro.com.co/historico.php` (operator) | Sol, Luna | Luna from 2010-12-02 (sorteo #2524); Sol seen from 2011-03-09 (#959) | yes | source of record |
-| `lotteryguru.com` results history (third party) | Astro, Chontico | from 2025-01-01, ten dates per page | no | Chontico's only source; Astro cross-check |
+| `lotteryguru.com` results history (third party) | Astro, Chontico | from 2025-01-01, ten dates per page | no | Chontico's only source; for Astro a cross-check that is never stored |
 | Press (El Tiempo, Portafolio, Caracol, Claro Sports) | all | years, one article per day | sometimes | not scraped |
 
 No official Chontico source was found: `chontico.com.co` does not resolve, and

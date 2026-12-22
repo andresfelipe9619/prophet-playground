@@ -342,6 +342,18 @@ def test_lotteryguru_scrape_keeps_the_stored_row_when_sources_disagree(tmp_path)
     assert any("disagree" in m for m in messages)
 
 
+def test_a_third_partys_super_astro_is_never_stored(tmp_path):
+    # Stored first, it would make the store skip the operator's row and its draw number.
+    class FakeSession:
+        def get(self, url, headers=None, timeout=None):
+            return type("R", (), {"status_code": 200, "text": fixture("lotteryguru_astro.html")})()
+
+    store = str(tmp_path / "chance.sqlite")
+    result = scraper.scrape_lotteryguru("astro", [1], store, delay=0, session=FakeSession(), log=lambda m: None)
+    assert result["parsed"] > 0 and result["matched"] == 0
+    assert not os.path.exists(store)
+
+
 def test_status_and_clis_read_the_store(tmp_path, capsys):
     store = str(tmp_path / "chance.sqlite")
     append_to_store(synthetic_raw("astro_luna", 400, seed=8), store)

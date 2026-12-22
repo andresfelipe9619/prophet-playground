@@ -20,10 +20,11 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from core.storage import table_exists
 from dashboard.ui import HELP, chart, glossary, plain_verdict, section
 from lottery.chance import analysis, backtest, prizes
 from lottery.chance.common import DIGITS, GAMES, N_DIGITS, ChanceFormatError
-from lottery.chance.processor import digit_matrix, preprocess_results, read_store, sorteo_gaps
+from lottery.chance.processor import STORE_TABLE, digit_matrix, preprocess_results, read_store, sorteo_gaps
 from lottery.chance.sample_data import synthetic_store_frame
 from lottery.chance.scraper import DEFAULT_STORE
 
@@ -41,6 +42,10 @@ def load_raw(path, mtime):
 def load_data(path):
     if os.path.exists(path):
         try:
+            # Checked first because opening a store writes its metadata table, which
+            # must not happen to an unrelated SQLite file typed here by mistake.
+            if not table_exists(path, STORE_TABLE):
+                raise ChanceFormatError("ese archivo no contiene resultados de chance.")
             return load_raw(path, os.path.getmtime(path)), False
         except Exception as exc:  # noqa: BLE001 — any unreadable store falls back, and says why
             st.error(f"No se pudo leer el almacén `{path}`. Detalle: {exc}")
