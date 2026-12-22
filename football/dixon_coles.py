@@ -25,6 +25,7 @@ import warnings
 
 import numpy as np
 from scipy.optimize import minimize
+from scipy.special import gammaln
 from scipy.stats import poisson
 
 from football.common import OUTCOMES, UnknownTeamError  # noqa: F401  (order contract; re-export)
@@ -44,6 +45,25 @@ def _tau(home_goals, away_goals, lambda_home, lambda_away, rho):
     out = np.where((h == 1) & (a == 0), 1.0 + lambda_away * rho, out)
     out = np.where((h == 1) & (a == 1), 1.0 - rho, out)
     return out
+
+
+def _log_likelihood_gradients(home_goals, away_goals, lambda_home, lambda_away, rho):
+    """Each match's log-likelihood and its derivatives in log(lambda_home), log(lambda_away) and rho."""
+    h, a = home_goals, away_goals
+    nil_nil, nil_one = (h == 0) & (a == 0), (h == 0) & (a == 1)
+    one_nil, one_all = (h == 1) & (a == 0), (h == 1) & (a == 1)
+    tau = _tau(h, a, lambda_home, lambda_away, rho)
+    clipped = np.clip(tau, 1e-12, None)
+    log_likelihood = (h * np.log(lambda_home) - lambda_home - gammaln(h + 1)
+                      + a * np.log(lambda_away) - lambda_away - gammaln(a + 1) + np.log(clipped))
+    # Where tau is clipped the objective is flat in it, so its gradient is zero.
+    inverse = np.where(tau > 1e-12, 1.0 / clipped, 0.0)
+    both = lambda_home * lambda_away
+    d_home = h - lambda_home + inverse * np.select([nil_nil, nil_one], [-both * rho, lambda_home * rho], 0.0)
+    d_away = a - lambda_away + inverse * np.select([nil_nil, one_nil], [-both * rho, lambda_away * rho], 0.0)
+    d_rho = inverse * np.select([nil_nil, nil_one, one_nil, one_all],
+                                [-both, lambda_home, lambda_away, -np.ones_like(both)], 0.0)
+    return log_likelihood, d_home, d_away, d_rho
 
 
 def independent_poisson_matrix(lambda_home, lambda_away, max_goals=10):
@@ -97,18 +117,25 @@ class DixonColes:
             defence = np.append(d_free, -d_free.sum())
             return mu, home_adv, attack, defence, rho
 
-        def neg_log_likelihood(theta):
+        # The gradient is analytic: with ~2n parameters, letting the optimiser
+        # difference it numerically costs 2n extra evaluations per step.
+        def objective(theta):
             mu, home_adv, attack, defence, rho = unpack(theta)
             lam_h = np.exp(mu + home_adv + attack[home_idx] + defence[away_idx])
             lam_a = np.exp(mu + attack[away_idx] + defence[home_idx])
-            ll = (poisson.logpmf(hg, lam_h) + poisson.logpmf(ag, lam_a)
-                  + np.log(np.clip(_tau(hg, ag, lam_h, lam_a, rho), 1e-12, None)))
-            return -float(np.sum(weights * ll))
+            ll, d_home, d_away, d_rho = _log_likelihood_gradients(hg, ag, lam_h, lam_a, rho)
+            d_home, d_away = weights * d_home, weights * d_away
+            d_attack = np.bincount(home_idx, d_home, n) + np.bincount(away_idx, d_away, n)
+            d_defence = np.bincount(away_idx, d_home, n) + np.bincount(home_idx, d_away, n)
+            gradient = np.concatenate([[d_home.sum() + d_away.sum(), d_home.sum()],
+                                       d_attack[:-1] - d_attack[-1], d_defence[:-1] - d_defence[-1],
+                                       [np.sum(weights * d_rho)]])
+            return -float(np.sum(weights * ll)), -gradient
 
         theta0 = np.concatenate([[np.log(max(hg.mean(), 0.5)), 0.25],
                                  np.zeros(n - 1), np.zeros(n - 1), [0.0]])
         bounds = [(None, None), (None, None)] + [(None, None)] * (2 * (n - 1)) + [_RHO_BOUNDS]
-        result = minimize(neg_log_likelihood, theta0, method="L-BFGS-B",
+        result = minimize(objective, theta0, jac=True, method="L-BFGS-B",
                           bounds=bounds, options={"maxiter": max_iter})
         if not result.success:
             warnings.warn(f"Dixon-Coles fit did not converge: {result.message}", stacklevel=2)

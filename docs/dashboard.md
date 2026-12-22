@@ -17,6 +17,7 @@ the caption under each option names what exists there today:
 | 🎯 Baloto | `dashboard/baloto_page.py` | exact chance | Ten tabs: models, the chance baseline, backtest, tickets, power, registry |
 | ⚽ Fútbol | `dashboard/football_page.py` | the closing price | Five tabs: the data contract, the market, a two-team forecast, a multi-model verdict, and staking |
 | 🚴 Ciclismo | `dashboard/cycling_page.py` | the pre-race ranking | Five tabs: the result contract, attrition, gaps, a race forecast, and the verdict |
+| 🔢 Chance, Astro y loterías | `dashboard/chance_page.py` | exact chance | Four tabs: data and draw-number gaps, machine uniformity, strategies against chance, and what each way of playing a number returns. The middle two open on every game at once. A second lottery family rather than a fourth domain; see [Chance, Súper Astro and the lotteries](chance.md) |
 
 All three can now answer "did this beat its baseline?", but they are **not the
 same question**, and the caption under each option names which one. That is what
@@ -36,6 +37,7 @@ dashboard/
   baloto_page.py    # render(): the ten Baloto tabs
   football_page.py  # render(): Datos · Mercado · Pronóstico · ¿Le gana al mercado? · Valor
   cycling_page.py   # render(): Datos · Abandonos · Tiempos · Pronóstico · ¿Le gana al ranking?
+  chance_page.py    # render(): Datos · ¿Es pareja la balotera? · Estrategias contra el azar · Premios
 ```
 
 The `_page` suffix is not decoration. Streamlit puts the script's own directory on
