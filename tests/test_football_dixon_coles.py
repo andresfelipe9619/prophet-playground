@@ -16,6 +16,7 @@ import pytest
 from football.dixon_coles import (
     DixonColes,
     UnknownTeamError,
+    _log_likelihood_gradients,
     independent_poisson_matrix,
 )
 from football.sample_data import load_sample_and_preprocess
@@ -93,3 +94,19 @@ def test_half_life_changes_the_fit(fitted):
     assert decayed.params["rho"] != model.params["rho"] or (
         decayed.params["attack"] != model.params["attack"]
     )
+
+
+@pytest.mark.parametrize("rho", [-0.12, 0.0, 0.08])
+def test_the_likelihood_gradient_matches_finite_differences(rho):
+    # Every branch of the low-score correction, plus scorelines it leaves alone.
+    home = np.array([0.0, 0.0, 1.0, 1.0, 2.0, 4.0])
+    away = np.array([0.0, 1.0, 0.0, 1.0, 1.0, 0.0])
+    log_home, log_away, step = np.log(np.full(6, 1.4)), np.log(np.full(6, 1.1)), 1e-6
+
+    def ll(dh=0.0, da=0.0, dr=0.0):
+        return _log_likelihood_gradients(home, away, np.exp(log_home + dh), np.exp(log_away + da), rho + dr)[0]
+
+    _, d_home, d_away, d_rho = _log_likelihood_gradients(home, away, np.exp(log_home), np.exp(log_away), rho)
+    np.testing.assert_allclose(d_home, (ll(dh=step) - ll(dh=-step)) / (2 * step), atol=1e-7)
+    np.testing.assert_allclose(d_away, (ll(da=step) - ll(da=-step)) / (2 * step), atol=1e-7)
+    np.testing.assert_allclose(d_rho, (ll(dr=step) - ll(dr=-step)) / (2 * step), atol=1e-7)
