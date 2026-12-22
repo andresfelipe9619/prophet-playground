@@ -171,6 +171,15 @@ def _check_sorteo_order(frame: pd.DataFrame) -> None:
                 "or two games' rows were mixed under one name.")
         if numbered.duplicated().any():
             raise ChanceFormatError(f"{game}: a draw number appears twice.")
+        if game_spec(game)["kind"] == "astro":
+            # One draw a day at most, so the number cannot outrun the calendar. Without
+            # this a number typed too high is accepted and every later draw is refused.
+            days = rows.loc[numbered.index, "Date"].diff().dt.days
+            ahead = (numbered.astype(int).diff() > days).to_numpy()
+            if ahead.any():
+                row = rows.loc[numbered.index].iloc[int(np.flatnonzero(ahead)[0])]
+                raise ChanceFormatError(f"{game}: draw number {row['Sorteo']} on {row['Date']:%Y-%m-%d} is further "
+                                        "ahead of the previous one than the days between them allow.")
 
 
 def sorteo_gaps(frame: pd.DataFrame) -> pd.DataFrame:

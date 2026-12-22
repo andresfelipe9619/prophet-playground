@@ -27,7 +27,7 @@ draws**, so the tests have finer resolution (§5).
 
 | Source | Games | Depth | Draw number | Use |
 | --- | --- | --- | --- | --- |
-| `superastro.com.co/historico.php` (operator) | Sol, Luna | Luna from 2010-12-02 (#2524), Sol from 2010-12-03 (#881) | yes | source of record |
+| `superastro.com.co/historico.php` (operator) | Sol, Luna | Luna from 2010-12-02 (#2524), Sol from 2010-12-03 (#881); one number missing in each (2755, 1873) | yes | source of record |
 | Lotería del Valle's own results table | Valle | every draw from June 2023 | yes | source of record |
 | datos.gov.co `4w3i-wxax` (Lotería de Medellín) | Medellín | every draw from January 2007, a couple of months behind | yes | source of record |
 | datos.gov.co `i3kx-3zps` (Coljuegos, CC BY-SA 4.0) | the fourteen lotteries | January 2020 to September 2023 | yes | fills what the official pages lack |
@@ -112,7 +112,13 @@ the first scrape.
   run asks it again. It names the day and exits 1 at the end, rather than
   stopping hours into the run.
 - **A mistyped draw number.** The operator published Luna 7401 (2024-05-25) as
-  4701. It sits between 7400 and 7402, so it is listed in `SORTEO_CORRECTIONS`.
+  4701. It sits between 7400 and 7402, so it is listed in `SORTEO_CORRECTIONS`, with
+  seven more of the same kind. Each fills the one number missing at its date. One
+  draw filed under the wrong month is in `DATE_CORRECTIONS`.
+- **A draw number typed too high** (5303 for 3503) is still increasing, so an
+  order check accepts it and then refuses every correct draw after it. Súper
+  Astro draws at most once a day, so its number may not advance faster than the
+  calendar.
   A row out of order that is not listed there is refused, and it costs its own
   day, not the batch of fifty it came in.
 - A missing or unexpected sign or series, a duplicate (Game, Date), and a **draw number
@@ -170,6 +176,29 @@ to read. A manifest is attached in `attrs`.
 `run_pooled` scores each strategy over every game at once. Each pick still sees
 only its own game's past. Pooling is what makes a null result informative: the
 edge one lottery could reveal is many times larger than what all of them can.
+
+### An open question: Luna's frequent digits
+
+Over the full Luna history (5,717 scored draws to 2026-12-21) `frequency` matched
+7.7% more positions than chance (95% interval 3.8% to 11.5%, one-sided
+p = 0.00006), which clears the per-game corrected bar. It is not a claim that the
+machine is biased, and it is not explained away either:
+
+- **The harness holds.** On 2,000 simulated uniform histories of the same length
+  the average is chance's 0.400 and the spread is the nominal one. The data show no
+  copied numbers and no overlap with Sol.
+- **It was one of 100 strategy-and-game pairs looked at.** Corrected for all of
+  them p is about 0.006: rare, not impossible.
+- **Nothing else agrees.** Sol shows -0.2%, the pooled test over 25 games does not
+  clear its bar, and Luna's digits pass their own uniformity test (p = 0.31).
+  Favourites from the first half of the history score z = 1.4 on the second.
+- **It would not pay.** The last two digits were right 58 times against 57
+  expected. Taken at face value, the edge lifts a Súper Astro ticket from 50% to
+  about 65% returned before tax.
+
+Only new draws can settle it. The rule is fixed here, before they happen: the
+`frequency` strategy as coded, on Luna draws after 2026-12-21, one-sided at 0.05.
+At that size it takes about 2,400 draws, six and a half years.
 
 `tests/test_chance.py` pins both halves. On a fair machine no strategy clears
 the corrected bar. On a machine with a planted bias (one digit at +100% in one

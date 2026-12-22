@@ -376,6 +376,18 @@ def test_one_refused_row_costs_its_day_and_not_the_batch(tmp_path):
     assert rows[1]["Date"] not in scraper._asked_dates(store, "astro_luna")
 
 
+def test_a_number_typed_too_high_does_not_block_the_draws_after_it(tmp_path):
+    # 5303 for 3503 once refused every Sol draw of the following five years.
+    store = str(tmp_path / "chance.sqlite")
+    rows = synthetic_raw("astro_sol", n_draws=6, first_sorteo=3500).to_dict("records")
+    rows[2]["Sorteo"] = "5303"
+    lookups = [{"Game": row["Game"], "Date": row["Date"], "Found": "1"} for row in rows]
+    refused = scraper._flush(rows[:3], lookups[:3], store, append_to_store)  # last of its batch
+    refused += scraper._flush(rows[3:], lookups[3:], store, append_to_store)
+    assert [item["Date"] for item in refused] == [rows[2]["Date"]]
+    assert read_store(store)["Sorteo"].tolist() == ["3500", "3501", "3503", "3504", "3505"]
+
+
 def test_an_unknown_sign_is_reported_and_asked_again_not_stored(tmp_path):
     class TypoSession(FakeSession):
         def post(self, url, data, headers, timeout):

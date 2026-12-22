@@ -278,6 +278,10 @@ def render_backtest_tab(frame, game):
         f"{table['chance_mean'].iloc[0]:.2f} posiciones por sorteo.",
         good_is_pass=True,
     )
+    if not winners.empty:
+        st.caption(f"Este umbral corrige por las {len(table)} estrategias de este juego, no por haber mirado todos los "
+                   "juegos: entre tantos, alguno sale así por suerte. Compáralo con el total de arriba y con la "
+                   "pestaña de premios: acertar una cifra más no alcanza para recuperar lo jugado.")
     shown = table.assign(Estrategia=table["strategy"].map(STRATEGY_ES))
     columns = {"Estrategia": "Estrategia", "mean_matches": "Aciertos por sorteo", "chance_mean": "Azar",
                "ci_low": "IC bajo", "ci_high": "IC alto", "p_value_greater": "p (le gana)",

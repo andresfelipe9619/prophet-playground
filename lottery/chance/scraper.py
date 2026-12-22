@@ -78,7 +78,19 @@ LOTTERYGURU_LABELS = {
 # Draw numbers the operator mistyped, each settled by the draws on either side
 # (that week runs 7400, "4701", 7402). Listed, not inferred: a number that is
 # merely out of order is reported and left out.
-SORTEO_CORRECTIONS = {("astro_luna", "2024-05-25", "4701"): "7401"}
+SORTEO_CORRECTIONS = {
+    ("astro_luna", "2024-05-25", "4701"): "7401",
+    ("astro_luna", "2025-05-07", "7744"): "7748",
+    ("astro_luna", "2026-01-09", "7994"): "7995",
+    ("astro_luna", "2026-05-07", "8114"): "8113",
+    ("astro_sol", "2019-10-07", "5303"): "3503",
+    ("astro_sol", "2023-07-29", "4606"): "4604",
+    ("astro_sol", "2024-08-03", "9404"): "4904",
+    ("astro_sol", "2025-06-26", "5169"): "5170",
+}
+# A draw filed under the wrong month: 1245 is 2012-02-21, 1247 is 2012-02-23, and
+# the operator shows nothing for the 22nd. 2012-01-22 was a Sunday; Sol has none.
+DATE_CORRECTIONS = {("astro_sol", "2012-01-22", "1246"): "2012-02-22"}
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; research script)", "Accept-Language": "es-CO,es;q=0.9"}
 
@@ -143,8 +155,9 @@ def parse_superastro_lookup(html: str, day: str, game: str) -> dict | None:
     if len(table_rows) > 1:
         raise ScrapeError(f"The operator lists {len(table_rows)} different {game} draws for {day}: {table_rows}")
     row = table_rows[0]
-    sorteo = SORTEO_CORRECTIONS.get((f"astro_{game}", day, row["Sorteo"]), row["Sorteo"])
-    return {"Date": row["Date"], "Game": f"astro_{game}", "Sorteo": sorteo,
+    published = (f"astro_{game}", day, row["Sorteo"])
+    sorteo = SORTEO_CORRECTIONS.get(published, row["Sorteo"])
+    return {"Date": DATE_CORRECTIONS.get(published, day), "Game": f"astro_{game}", "Sorteo": sorteo,
             "Number": row["Number"], "Sign": normalise_sign(row["Sign"]), "Source": "superastro"}
 
 
