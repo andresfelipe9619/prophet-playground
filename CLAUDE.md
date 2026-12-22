@@ -19,7 +19,7 @@ Analysis and forecasting over historical Colombian Baloto lottery results. A tic
 ## Setup and commands
 
 ```bash
-python -m venv venv && source venv/bin/activate
+uv venv --seed --python 3.11 venv && source venv/bin/activate   # or: python3.11 -m venv venv
 pip install -r requirements.txt
 
 streamlit run dashboard/app.py          # main entry point

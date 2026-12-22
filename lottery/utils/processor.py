@@ -117,7 +117,7 @@ def preprocess_draws(df, validate=True):
 
     df = df.copy()
     df['ds'] = pd.to_datetime(df['Date'], dayfirst=True)
-    df.drop(columns=['Date'], inplace=True)
+    df = df.drop(columns=['Date'])
     balls_expanded = df['Ball'].str.split('-', expand=True).apply(pd.to_numeric)
 
     # Warn rather than raise: the rows are real draws, just from a different
@@ -202,7 +202,7 @@ def load_and_preprocess(path, validate=True, current_format_only=False):
 def load_actual_2024_data(path):
     actual_df = pd.read_csv(path)
     actual_df['Date'] = pd.to_datetime(actual_df['Date'], dayfirst=True)
-    actual_df.rename(columns={'Date': 'ds', 'Ball Number': 'numbers'}, inplace=True)
+    actual_df = actual_df.rename(columns={'Date': 'ds', 'Ball Number': 'numbers'})
     return actual_df
 
 
@@ -280,8 +280,8 @@ def process_and_compare_forecasts(all_forecasts, actual_2024_file_path, out_dir=
         raise Exception("Predicted data missing 'combined' column.")
 
     # Convert 'combined' to 'numbers_predicted' and 'numbers' to 'numbers_actual'
-    final_combined.rename(columns={'combined': 'numbers_predicted'}, inplace=True)
-    actual_2024_df.rename(columns={'numbers': 'numbers_actual'}, inplace=True)
+    final_combined = final_combined.rename(columns={'combined': 'numbers_predicted'})
+    actual_2024_df = actual_2024_df.rename(columns={'numbers': 'numbers_actual'})
 
     # Compare the actual 2024 numbers with the predicted numbers
     comparison_df = compare_numbers_by_date(actual_2024_df, final_combined)
