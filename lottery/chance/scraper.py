@@ -404,26 +404,28 @@ def scrape_lotteryguru(family: str, pages=None, store_path: str = DEFAULT_STORE,
     party's copy is a cross-check and is never written: rows that *disagree* are reported, because
     a third party contradicting the operator is a finding.
 
-    If the site limits requests half way, what was read is stored and
-    `RateLimited` is raised, so the pages already served are not asked again.
+    If a page fails half way, for any reason, what was read is stored and the
+    error is raised with the page to resume from, so the pages already served
+    are not asked again. A failed page ends the run: nothing is retried.
     """
     first = fetch_lotteryguru_page(family, 1, session=session)
     pages = pages or range(1, lotteryguru_last_page(first) + 1)
-    rows, limited = [], None
+    rows, failure = [], None
     for page in pages:
         if page != 1:
             time.sleep(delay)
         try:
             html = first if page == 1 else fetch_lotteryguru_page(family, page, session=session)
-        except RateLimited as exc:
-            limited = exc
+            rows.extend(parse_lotteryguru_page(html, family))
+        except Exception as exc:  # kept only until the pages before it are stored
+            exc.add_note(f"Stopped at page {page} of {family}; resume with --pages {page}-N.")
+            failure = exc
             break
-        rows.extend(parse_lotteryguru_page(html, family))
-    if limited and not rows:
-        raise limited
+    if failure and not rows:
+        raise failure
     result = _keep_lotteryguru(pd.DataFrame(rows).drop_duplicates(), family, store_path, log)
-    if limited:
-        raise limited
+    if failure:
+        raise failure
     return result
 
 

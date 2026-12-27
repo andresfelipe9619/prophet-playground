@@ -48,10 +48,18 @@ on the other two (2025-06-27 and 2026-06-05) was not checked.
 
 **Lotteryguru limits requests.** It refused further pages after about 450 at one
 every 1.2 seconds, and its notice offers an API by email. The scraper recognises
-the notice, stores what it had read, stops, and by default waits six seconds
-between pages. Loaded so far: Chontico, Cafeterito, Caribeña, Sinuano, Paisita 3
-and the lotteries. Dorado, Antioqueñita, Paisita, Fantástica, Motilón, Culona,
-Pijao de Oro and Samán are supported but have no history loaded yet.
+the notice, stops, and by default waits six seconds between pages. At that pace,
+two families a day (some 150 pages) were never limited, and all thirteen chance
+families are loaded from January 2025.
+
+**A failed page ends the run and keeps the pages before it.** That holds for the
+limit notice, a server error, a lost connection or a page that does not parse; the
+error names the page to resume from. Asking past the last page fails the same way.
+Nothing is retried, and the exit status is not zero, so a partial history is never
+reported as a finished one.
+
+La Quinta is absent from every Culona and Paisita Noche draw. Whether those games
+do not draw one or the site does not print it was not checked.
 
 No official source was found for the chance draws. Gane's site is an application
 whose configuration embeds an access token for its content system. The token is
@@ -152,6 +160,16 @@ than one seed, because a single seed fails one time in twenty by design.
 `uniformity_overview` asks it of every game at once, one row each, corrected over
 the games. Picking the worst of forty machines is forty tests.
 
+**Measured** on 31,217 draws of 41 games (to 2026-12-26): no machine is flagged once
+corrected. Four are before correction (Dorado Tarde and Noche, Motilón Noche,
+Antioqueñita Tarde; lowest p = 0.015), against about two expected by luck. A chance
+game with two years of history only reveals a digit about 22% too frequent, so a
+smaller bias would go unseen.
+
+One game's own table can still flag something: Sinuano Noche's La Quinta does
+(p = 0.0066). That table corrects over one game's rows. There are 24 such La Quinta
+and sign tests across the games, and corrected for those p is 0.16.
+
 **A false alarm worth remembering.** Coljuegos' secondary prizes ("secos") are a
 hundred thousand more draws, and testing them flagged Quindío at p ≈ 4e-13 while
 the other thirteen lotteries looked fair. In draw 2808 (May 2022) the number 7769
@@ -177,6 +195,16 @@ to read. A manifest is attached in `attrs`.
 only its own game's past. Pooling is what makes a null result informative: the
 edge one lottery could reveal is many times larger than what all of them can.
 
+**Measured** over 27,125 scored draws of 40 games, no strategy beats chance:
+`frequency` +1.2% (one-sided p = 0.10), `repeat_last` +0.2%, `random` -0.6%, `cold`
+-1.8%. An edge of 2.8% would have been detected 80% of the time. `frequency`'s small
+lead is Luna's, discussed next: without Luna it is -0.6%.
+
+Per game, three of the 160 strategy-and-game pairs clear their own game's corrected
+bar: Luna, `repeat_last` in Paisita Noche (p = 0.011) and `frequency` in Manizales
+(p = 0.011). Forty games at 5% each produce about two by luck, and only Luna
+survives a correction over all 160.
+
 ### An open question: Luna's frequent digits
 
 Over the full Luna history (5,717 scored draws to 2026-12-21) `frequency` matched
@@ -187,9 +215,9 @@ machine is biased, and it is not explained away either:
 - **The harness holds.** On 2,000 simulated uniform histories of the same length
   the average is chance's 0.400 and the spread is the nominal one. The data show no
   copied numbers and no overlap with Sol.
-- **It was one of 100 strategy-and-game pairs looked at.** Corrected for all of
-  them p is about 0.006: rare, not impossible.
-- **Nothing else agrees.** Sol shows -0.2%, the pooled test over 25 games does not
+- **It is one of 160 strategy-and-game pairs looked at.** Corrected for all of
+  them p is about 0.009: rare, not impossible.
+- **Nothing else agrees.** Sol shows -0.2%, the pooled test over 40 games does not
   clear its bar, and Luna's digits pass their own uniformity test (p = 0.31).
   Favourites from the first half of the history score z = 1.4 on the second.
 - **It would not pay.** The last two digits were right 58 times against 57

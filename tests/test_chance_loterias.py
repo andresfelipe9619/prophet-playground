@@ -75,6 +75,28 @@ def test_a_rate_limit_stops_the_scrape_and_keeps_what_was_read(tmp_path):
     assert len(read_store(store)) == 2
 
 
+@pytest.mark.parametrize("failure", ["server error", "page past the end", "connection lost"])
+def test_any_failure_half_way_keeps_the_pages_already_read(tmp_path, failure):
+    """An HTTP 500 on page 69 of 73 once threw away the 68 pages before it."""
+    good = fixture("lotteryguru_pijao.html")
+
+    class FailingSession:
+        def get(self, url, headers=None, timeout=None):
+            if "page=2" not in url:
+                return type("R", (), {"status_code": 200, "text": good})()
+            if failure == "connection lost":
+                raise ConnectionError("reset by peer")
+            status = 500 if failure == "server error" else 200
+            return type("R", (), {"status_code": status, "text": "<html></html>"})()
+
+    store = str(tmp_path / "chance.sqlite")
+    with pytest.raises((scraper.ScrapeError, ConnectionError)) as caught:
+        scraper.scrape_lotteryguru("pijao_oro", [1, 2, 3], store, delay=0, session=FailingSession(),
+                                   log=lambda m: None)
+    assert any("--pages 2-N" in note for note in caught.value.__notes__)
+    assert len(read_store(store)) == len(scraper.parse_lotteryguru_page(good, "pijao_oro"))
+
+
 # --- official sources -----------------------------------------------------------
 
 def test_coljuegos_numbers_get_their_leading_zeros_back():
