@@ -154,7 +154,8 @@ python -m lottery.analysis.popularity --tickets-sold 3000000  # jackpot splittin
 python -m lottery.analysis.registry record --label yo --main 3-12-19-27-41 --super 8
 python -m lottery.analysis.registry score             # score the draws that have happened
 
-python -m lottery.utils.scraper --years 2020-2025      # build/update the Baloto dataset
+python -m lottery.utils.scraper --years 2020-2025      # build the Baloto dataset
+python -m lottery.update                              # daily: new draws for Baloto and the digit games
 python -m football.downloader --seasons 2019/20..2024/25 --leagues E0   # football seasons
 python -m cycling.scraper --race tour-de-france --year 2024 --stages 1-21  # cycling results
 python -m lottery.utils.lib_detector                  # print library versions

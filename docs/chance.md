@@ -84,6 +84,7 @@ python -m lottery.chance.scraper loterias                                    # t
 python -m lottery.chance.scraper lotteryguru --family chontico               # all pages; any family in FAMILIES
 python -m lottery.chance.scraper lotteryguru --family astro --pages 1-3 --dry-run
 python -m lottery.chance.scraper status                                       # rows, span, gaps
+python -m lottery.update                                                      # afterwards: only the new draws, daily
 python -m lottery.chance.backtest --games astro_luna --n-windows 2000
 python -m lottery.chance.backtest --pooled                                   # every game at once
 ```
@@ -224,7 +225,7 @@ machine is biased, and it is not explained away either:
   expected. Taken at face value, the edge lifts a Súper Astro ticket from 50% to
   about 65% returned before tax.
 
-Only new draws can settle it. The rule is fixed here, before they happen: the
+Only new draws can settle it, and `python -m lottery.update` collects them. The rule is fixed here, before they happen: the
 `frequency` strategy as coded, on Luna draws after 2026-12-21, one-sided at 0.05.
 At that size it takes about 2,400 draws, six and a half years.
 

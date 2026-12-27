@@ -230,7 +230,11 @@ def merge_into(new_draws, path):
     )
 
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    combined.to_csv(path, index=False, quoting=csv.QUOTE_MINIMAL)
+    # Written beside the file and swapped in: an interrupted write must not leave
+    # half of a history that may hold hand corrections and exists nowhere else.
+    partial = f"{path}.partial"
+    combined.to_csv(partial, index=False, quoting=csv.QUOTE_MINIMAL)
+    os.replace(partial, path)
     return combined
 
 

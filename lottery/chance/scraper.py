@@ -36,7 +36,7 @@ from datetime import date, datetime, timedelta
 import pandas as pd
 from bs4 import BeautifulSoup
 
-from lottery.chance.common import FAMILIES, GAMES, normalise_sign
+from lottery.chance.common import FAMILIES, GAMES, ChanceFormatError, normalise_sign
 
 DEFAULT_STORE = "exported_data/chance.sqlite"
 LOOKUP_TABLE = "chance_lookups"
@@ -154,11 +154,43 @@ def parse_superastro_lookup(html: str, day: str, game: str) -> dict | None:
             f"e.g. {table_rows[0]['Date']}); the lookup form has changed.")
     if len(table_rows) > 1:
         raise ScrapeError(f"The operator lists {len(table_rows)} different {game} draws for {day}: {table_rows}")
-    row = table_rows[0]
-    published = (f"astro_{game}", day, row["Sorteo"])
-    sorteo = SORTEO_CORRECTIONS.get(published, row["Sorteo"])
-    return {"Date": DATE_CORRECTIONS.get(published, day), "Game": f"astro_{game}", "Sorteo": sorteo,
+    return _superastro_row(table_rows[0], game)
+
+
+def _superastro_row(row: dict, game: str) -> dict:
+    """One published row in the raw contract, with the listed corrections applied."""
+    published = (f"astro_{game}", row["Date"], row["Sorteo"])
+    return {"Date": DATE_CORRECTIONS.get(published, row["Date"]), "Game": f"astro_{game}",
+            "Sorteo": SORTEO_CORRECTIONS.get(published, row["Sorteo"]),
             "Number": row["Number"], "Sign": normalise_sign(row["Sign"]), "Source": "superastro"}
+
+
+def parse_superastro_latest(html: str) -> tuple[dict[str, list[dict]], list[dict]]:
+    """({game: its latest ~50 draws}, [rows not readable]) from the page as it opens.
+
+    One request answers for both games, which is all an update needs. A sign
+    this module does not know costs its own row, not the page.
+    """
+    latest, unreadable = {}, []
+    for game, published in _split_superastro_tables(html).items():
+        if not published:
+            raise ScrapeError(f"The {game} table is empty on the unfiltered page; the markup has changed.")
+        rows = []
+        for row in [dict(t) for t in dict.fromkeys(tuple(sorted(r.items())) for r in published)]:
+            try:
+                rows.append(_superastro_row(row, game))
+            except ChanceFormatError as error:
+                unreadable.append({"Game": f"astro_{game}", "Date": row["Date"], "reason": str(error)})
+        latest[game] = rows
+    return latest, unreadable
+
+
+def fetch_superastro_latest(session=None, timeout=30) -> str:
+    response = _session(session).get(SUPERASTRO_URL, headers=HEADERS, timeout=timeout)
+    if response.status_code != 200:
+        raise ScrapeError(f"{SUPERASTRO_URL}: HTTP {response.status_code}")
+    response.encoding = "utf-8"
+    return response.text
 
 
 def _split_superastro_tables(html: str) -> dict[str, list[dict]]:
@@ -217,7 +249,6 @@ def scrape_superastro(game: str, start: str, end: str, store_path: str = DEFAULT
     stopping hours into a scrape, and the CLI exits non-zero if any remain —
     loud, but at the end instead of in the middle.
     """
-    from lottery.chance.common import ChanceFormatError
     from lottery.chance.processor import append_to_store
 
     asked = _asked_dates(store_path, f"astro_{game}")
@@ -257,7 +288,6 @@ def _flush(rows, lookups, store_path, append_to_store) -> list[dict]:
     draw number costs that day and not the fifty around it.
     """
     from core.storage import append_frame
-    from lottery.chance.common import ChanceFormatError
 
     refused = []
     try:

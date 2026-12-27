@@ -41,7 +41,8 @@ python -m lottery.backtest --n-windows 20 --min-train 100    # the verdict
 python -m lottery.backtest --n-windows 20 --include-prophet  # slower
 
 python -m lottery.utils.scraper --years 2024 --dry-run       # inspect a scrape
-python -m lottery.utils.scraper --years 2020-2025             # build/update the CSV
+python -m lottery.utils.scraper --years 2020-2025             # build the CSV
+python -m lottery.update                                     # then keep every lottery current
 ```
 
 The three model scripts additionally expect
@@ -76,9 +77,11 @@ that has resolved in all three domains, and queues each domain's default
 evaluation, plus football's full-history run. Each step prints OK, SKIP or FAIL; a
 step with nothing to act on is a SKIP that says why, one broken step does not
 stop the others, and **the exit code is 1 if any step failed** — a schedule that
-only logs hides exactly what it exists to catch. It does not scrape: the scrapers
-cannot be verified against the live sites from here, so running them unattended
-would be trusting a parser nobody has watched run.
+only logs hides exactly what it exists to catch. It does not scrape:
+bringing in new draws is `python -m lottery.update`'s job
+([Data Pipeline §3.0](data-pipeline.md#30-keeping-every-lottery-current)), a
+separate command so that a site being down never fails the evaluations. Football
+and cycling have no unattended download.
 
 The job store is a cache of results, not a record, which is why it sits under the
 gitignored `exported_data/` while the registries and ledgers are committed. A

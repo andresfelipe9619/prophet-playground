@@ -142,8 +142,11 @@ TIMESFM_AVAILABLE = timesfm_is_available()
 
 
 @st.cache_data(show_spinner=False)
-def load_data(path, uploaded_bytes, current_format_only):
+def load_data(path, uploaded_bytes, current_format_only, mtime):
     """Load draws and derive everything downstream needs, in one cached step.
+
+    `mtime` is only there to invalidate the cache: without it a running app goes
+    on showing the history from before `python -m lottery.update`.
 
     position_series comes back from here rather than from a second cached
     function so Streamlit never has to hash the full frames as arguments on
@@ -364,7 +367,8 @@ def render():
     glossary()
 
     df, balls_expanded, position_series, is_demo, format_report = load_data(
-        data_path, uploaded.getvalue() if uploaded else None, current_format_only
+        data_path, uploaded.getvalue() if uploaded else None, current_format_only,
+        os.path.getmtime(data_path) if os.path.exists(data_path) else None,
     )
     n_columns = balls_expanded.shape[1]
     n_draws = len(df)

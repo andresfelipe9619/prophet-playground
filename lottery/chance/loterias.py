@@ -149,13 +149,24 @@ def fetch_open_data(dataset: str, session, **query) -> list[dict]:
     return records
 
 
+def fetch_valle(session, since: str | None = None) -> list[dict]:
+    """Every draw; the endpoint takes no date, so `since` changes nothing."""
+    return parse_valle(_json(session.post(VALLE_URL, data={"datos": "tabla_normal"}, headers=HEADERS, timeout=90),
+                             VALLE_URL))
+
+
+def fetch_medellin(session, since: str | None = None) -> list[dict]:
+    """Every draw, or those from the ISO date `since` on: a short answer where the full one can time out."""
+    query = {"where": f"fecha >= '{since}'"} if since else {}
+    return parse_medellin(fetch_open_data(MEDELLIN_DATASET, session, **query))
+
+
 def import_lotteries(store_path: str = DEFAULT_STORE, session=None, log=print) -> dict:
     """Fetch the three sources and append what is not stored yet."""
     from lottery.chance.processor import append_to_store
 
     session = _session(session)
-    valle = _json(session.post(VALLE_URL, data={"datos": "tabla_normal"}, headers=HEADERS, timeout=90), VALLE_URL)
-    official = parse_valle(valle) + parse_medellin(fetch_open_data(MEDELLIN_DATASET, session))
+    official = fetch_valle(session) + fetch_medellin(session)
     reported = parse_coljuegos(fetch_open_data(COLJUEGOS_DATASET, session, where="tipo_de_premio='Mayor'"))
     disagreements = _disagreements(official, reported)
     if disagreements:
