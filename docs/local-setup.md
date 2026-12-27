@@ -103,7 +103,7 @@ caught a real bug while this page was being written:
 ## 2. Installing
 
 ```bash
-python -m venv venv && source venv/bin/activate
+uv venv --seed --python 3.11 venv && source venv/bin/activate   # or: python3.11 -m venv venv
 pip install -r requirements.txt
 streamlit run dashboard/app.py
 ```

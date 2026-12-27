@@ -140,7 +140,10 @@ def test_the_fingerprint_survives_a_round_trip_through_csv(tmp_path):
     lambda: pd.array(["".join(["Man", "chester City"]), "".join(["Arse", "nal"])], dtype="string"),
     lambda: pd.to_datetime(["2024-01-03", "2024-01-06"]).tz_localize("UTC"),
     lambda: pd.array([1, None], dtype="Int64"),
-], ids=["string", "zoned-datetime", "nullable-int"])
+    # What pandas 3 infers for any text column with a gap: a missing value that
+    # `astype(str)` leaves missing.
+    lambda: pd.Series(["".join(["Arse", "nal"]), None]),
+], ids=["string", "zoned-datetime", "nullable-int", "text-with-a-gap"])
 def test_extension_dtypes_fingerprint_their_values_not_their_addresses(make):
     """`to_numpy()` on an extension column is an object array, and `tobytes()`
     on that hashes pointers. Football and cycling frames carry `string`

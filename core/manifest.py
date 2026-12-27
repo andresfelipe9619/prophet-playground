@@ -150,7 +150,11 @@ def data_fingerprint(frame: pd.DataFrame) -> str:
         # differently, so every football and cycling manifest's "which data"
         # field was unreproducible until the job queue keyed on it and noticed.
         if series.dtype == object or not isinstance(series.dtype, np.dtype):
-            digest.update("\x1f".join(series.astype(str)).encode())
+            #
+            # `str(value)` rather than `astype(str)`: pandas 3 leaves a missing
+            # value missing through `astype(str)`, so one absent team name would
+            # crash the join instead of being hashed as "nan".
+            digest.update("\x1f".join(str(value) for value in series).encode())
         else:
             # `np.ascontiguousarray` because a sliced or transposed frame can
             # hand over a non-contiguous buffer, and `tobytes` on one is an

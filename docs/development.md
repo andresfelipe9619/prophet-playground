@@ -5,7 +5,7 @@ Setup, how work is verified, conventions, and how to extend the project.
 ## 1. Setup
 
 ```bash
-python -m venv venv && source venv/bin/activate
+uv venv --seed --python 3.11 venv && source venv/bin/activate   # or: python3.11 -m venv venv
 pip install -r requirements.txt
 ```
 
