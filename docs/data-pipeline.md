@@ -143,9 +143,8 @@ python -c "from lottery.utils.processor import load_and_preprocess; \
 df, balls = load_and_preprocess('exported_data/final-final.csv'); \
 print(len(df), 'draws,', balls.shape[1], 'columns'); print(df.head())"
 
-# 4. Keeping it current — re-run any time. Merging is idempotent, so
-#    overlapping ranges are safe.
-python -m lottery.utils.scraper --years 2026
+# 4. Keeping it current, together with the digit games (§3.0).
+python -m lottery.update
 ```
 
 Other invocations:
@@ -160,6 +159,45 @@ python -m lottery.utils.scraper --years 2021,2024 --out other.csv --delay 3
 | `--out` | `exported_data/final-final.csv` | Destination, merged not overwritten |
 | `--delay` | `1.5` | Seconds between year requests — be a polite client |
 | `--dry-run` | off | Print what was parsed, write nothing |
+
+### 3.0 Keeping every lottery current
+
+```bash
+python -m lottery.update                       # Baloto, Súper Astro, the lotteries, chance
+python -m lottery.update --only baloto,astro   # some of them
+```
+
+`lottery/update.py` fetches only the draws not stored yet. It extends a history
+that exists; a game with none is a SKIP that names the command to start it. A full
+run takes about four minutes, nearly all of it the six seconds between Lotteryguru
+pages.
+
+| Source | What is asked | Per run |
+| --- | --- | --- |
+| Baloto (`loterias.com`) | this year's page, and last year's across New Year | 1-2 requests |
+| Súper Astro (operator) | the open page, which holds the last 50 draws of both games | 1 request; older days one by one |
+| Valle, Medellín (official) | the whole table; draws since the last stored one | 1 request each |
+| Chance and twelve lotteries (Lotteryguru) | pages from the newest until the last stored day | usually 1 each; a weekly lottery is not asked before its next draw |
+
+Each source prints OK, SKIP or FAIL, a broken one does not stop the others, and the
+exit code is 1 if any failed. Three rules protect the histories:
+
+- **Nothing is stored until the new draws meet the stored ones.** Lotteryguru lists
+  newest first. Storing half an update would leave a hole behind the newest draws,
+  and the next run would start from them and never see it. (A first download may keep
+  its partial pages, because what it lacks is at the old end.)
+- **A stored draw is never changed.** If a source now shows another result, the step
+  fails and names the draw. La Quinta or a series printed on one side only is an
+  omission, not another result.
+- **Silence is checked.** The last step fails when a game has gone three times its
+  usual spacing (at least four days) without a draw. Medellín's open data runs
+  months behind, so it is allowed 120 days.
+
+For cron, on the machine that holds the data:
+
+```
+0 9 * * *  cd /path/to/prophet-playground && venv/bin/python -m lottery.update
+```
 
 ### 3.1 Design principle: fail loudly
 
